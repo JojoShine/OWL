@@ -13,6 +13,13 @@ function toDate(value) {
   return date?.isValid() ? date : null;
 }
 
+function allOptionValue(field) {
+  if (field.type !== 'select' && field.type !== 'combobox') return undefined;
+  if (field.allValue !== undefined) return field.allValue;
+  if (field.options?.some(({ value }) => value === '')) return '';
+  return field.options?.find(({ value }) => value === 'all')?.value;
+}
+
 function formValue(field, value) {
   if (rangeFormat[field.type]) {
     const start = toDate(value?.start);
@@ -21,7 +28,7 @@ function formValue(field, value) {
   }
   if (field.type === 'date') return toDate(value);
   if (field.type === 'select' && (value == null || value === '')) {
-    return field.options?.find(({ value: option }) => option === (field.allValue ?? 'all') || option === '')?.value;
+    return allOptionValue(field);
   }
   return value;
 }
@@ -36,7 +43,8 @@ function filterValue(field, value) {
   }
   if (field.type === 'date') return value?.format('YYYY-MM-DD') ?? '';
   if (field.type === 'number') return String(value ?? '');
-  if (!field.preserveAllValue && value === (field.allValue ?? 'all')) return field.emptyValue ?? '';
+  const allValue = allOptionValue(field);
+  if (!field.preserveAllValue && allValue !== undefined && value === allValue) return field.emptyValue ?? '';
   return value ?? (field.preserveAllValue ? field.allValue ?? 'all' : '');
 }
 
