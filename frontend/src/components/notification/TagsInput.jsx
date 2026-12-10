@@ -1,8 +1,7 @@
 
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import { Tag } from 'antd';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -48,16 +47,14 @@ export default function TagsInput({ value = [], onChange }) {
       {value.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {value.map((tag) => (
-            <Badge key={tag} variant="secondary" className="pl-2 pr-1">
+            <Tag key={tag} variant="outlined" closable={{ 'aria-label': `移除标签 ${tag}` }}
+              onClose={(event) => {
+                event.preventDefault();
+                handleRemove(tag);
+              }}
+            >
               {tag}
-              <button
-                type="button"
-                onClick={() => handleRemove(tag)}
-                className="ml-1 hover:bg-muted rounded-full p-0.5"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
+            </Tag>
           ))}
         </div>
       )}

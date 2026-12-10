@@ -28,12 +28,16 @@ const enabled = process.env.OWL_MIGRATION_TEST === '1';
       WHERE p.code='email:read' AND r.deleted_at IS NULL ORDER BY r.code`)).rows;
     expect(emailReaders).toEqual([{code:'admin'},{code:'super_admin'}]);
     const grantsBefore = (await db.query('SELECT * FROM owl_role_permissions ORDER BY id')).rows;
+    const watermarkBefore = (await db.query('SELECT font_size, spacing FROM owl_watermark_config WHERE deleted_at IS NULL')).rows;
+    expect(watermarkBefore).toEqual([{font_size:20,spacing:200}]);
     expect(cli('bootstrap').status).not.toBe(0);
     // Use the configured Prisma seed entry point, not a helper bypass.
     expect(run('node_modules/prisma/build/index.js','db','seed').status).not.toBe(0);
     expect((await db.query('SELECT id,username,password,status,created_by FROM owl_users ORDER BY id')).rows).toEqual(before);
     // Model a legacy database at the immutable baseline, before later Prisma migrations.
     await db.query('ALTER TABLE owl_system_configs DROP COLUMN password_policy, DROP COLUMN login_failure_limit, DROP COLUMN login_lock_minutes');
+    await db.query('ALTER TABLE owl_watermark_config ALTER COLUMN font_size SET DEFAULT 24, ALTER COLUMN spacing SET DEFAULT 150');
+    await db.query('UPDATE owl_watermark_config SET font_size=26, spacing=240 WHERE deleted_at IS NULL');
     await db.query('DROP TABLE _prisma_migrations');
     await db.query('CREATE TABLE "SequelizeMeta" (name varchar(255) PRIMARY KEY)');
     for (const file of ['001-initial-schema.js','002-add-audit-fields.js','003-separate-credential-systems.js','004-remove-zabbix.js','005-system-config-primary-key.js']) await db.query('INSERT INTO "SequelizeMeta" VALUES ($1)',[file]);
@@ -46,6 +50,7 @@ const enabled = process.env.OWL_MIGRATION_TEST === '1';
     ok(cli('baseline')); ok(cli('deploy')); ok(cli('deploy')); ok(cli('status'));
     expect((await db.query('SELECT id,username,password,status,created_by FROM owl_users ORDER BY id')).rows).toEqual(before);
     expect((await db.query('SELECT * FROM owl_role_permissions ORDER BY id')).rows).toEqual(grantsBefore);
+    expect((await db.query('SELECT font_size, spacing FROM owl_watermark_config WHERE deleted_at IS NULL')).rows).toEqual([{font_size:26,spacing:240}]);
     expect((await db.query('SELECT value FROM project_business')).rows).toEqual([{value:'preserve'}]);
   }, 120000);
 });

@@ -27,12 +27,13 @@ const alertVariants = cva(
 
 const Alert = React.forwardRef(({ className, variant = "default", children, ...props }, ref) => {
   const content = React.Children.toArray(children);
-  const hasIcon = content.some((child) => React.isValidElement(child) && child.type !== AlertTitle && child.type !== AlertDescription);
+  const icon = content.find((child) => React.isValidElement(child) && child.type !== AlertTitle && child.type !== AlertDescription);
+  const body = content.filter((child) => child !== icon);
   const Icon = { destructive: CircleAlert, warning: TriangleAlert, success: CircleCheck }[variant] || Info;
   return (
     <AntAlert ref={ref} role="alert" data-variant={variant} type={variant === 'destructive' ? 'error' : variant === 'default' ? 'info' : variant}
-      showIcon={!hasIcon} icon={<Icon aria-hidden="true" />} className={cn(alertVariants({ variant }), className)}
-      description={<div>{children}</div>} {...props} />
+      showIcon icon={icon || <Icon aria-hidden="true" />} className={cn(alertVariants({ variant }), className)}
+      description={<div>{body}</div>} {...props} />
   );
 })
 Alert.displayName = "Alert"

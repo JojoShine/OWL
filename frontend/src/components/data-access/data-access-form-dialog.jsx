@@ -1,17 +1,11 @@
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -124,121 +118,122 @@ export default function DataAccessFormDialog({ open, onOpenChange, request, onSu
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? '编辑数据访问申请' : '新增数据访问申请'}</DialogTitle>
-          <DialogDescription>
-            {isEdit ? '修改数据访问申请信息' : '填写新的数据访问申请'}
-          </DialogDescription>
-        </DialogHeader>
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      title={isEdit ? '编辑数据访问申请' : '新增数据访问申请'}
+      width={672}
+      centered
+      destroyOnHidden
+      footer={null}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">{isEdit ? '修改数据访问申请信息' : '填写新的数据访问申请'}</p>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {/* 表名 */}
+        <div className="space-y-2">
+          <Label htmlFor="table_name">
+            表名 <span className="text-destructive">*</span>
+          </Label>
+          <Select
+            value={tableNameValue || ''}
+            onValueChange={(value) => setValue('table_name', value)}
+          >
+            <SelectTrigger className="!h-10">
+              <SelectValue placeholder="选择表名" />
+            </SelectTrigger>
+            <SelectContent>
+              {[...new Set(sensitiveFields.map(f => f.table_name))].map((tableName) => (
+                <SelectItem key={tableName} value={tableName}>
+                  {tableName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {errors.table_name && (
+            <p className="text-sm text-red-500">{errors.table_name.message}</p>
+          )}
+        </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* 表名 */}
-          <div className="space-y-2">
-            <Label htmlFor="table_name">
-              表名 <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              value={tableNameValue || ''}
-              onValueChange={(value) => setValue('table_name', value)}
-            >
-              <SelectTrigger className="!h-10">
-                <SelectValue placeholder="选择表名" />
-              </SelectTrigger>
-              <SelectContent>
-                {[...new Set(sensitiveFields.map(f => f.table_name))].map((tableName) => (
-                  <SelectItem key={tableName} value={tableName}>
-                    {tableName}
+        {/* 字段名 */}
+        <div className="space-y-2">
+          <Label htmlFor="field_name">
+            字段名 <span className="text-destructive">*</span>
+          </Label>
+          <Select
+            value={watch('field_name') || ''}
+            onValueChange={(value) => setValue('field_name', value)}
+          >
+            <SelectTrigger className="!h-10">
+              <SelectValue placeholder="选择字段名" />
+            </SelectTrigger>
+            <SelectContent>
+              {sensitiveFields
+                .filter(f => !tableNameValue || f.table_name === tableNameValue)
+                .map((field) => (
+                  <SelectItem key={field.id} value={field.field_name}>
+                    {field.field_name}
                   </SelectItem>
                 ))}
-              </SelectContent>
-            </Select>
-            {errors.table_name && (
-              <p className="text-sm text-red-500">{errors.table_name.message}</p>
-            )}
-          </div>
+            </SelectContent>
+          </Select>
+          {errors.field_name && (
+            <p className="text-sm text-red-500">{errors.field_name.message}</p>
+          )}
+        </div>
 
-          {/* 字段名 */}
-          <div className="space-y-2">
-            <Label htmlFor="field_name">
-              字段名 <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              value={watch('field_name') || ''}
-              onValueChange={(value) => setValue('field_name', value)}
-            >
-              <SelectTrigger className="!h-10">
-                <SelectValue placeholder="选择字段名" />
-              </SelectTrigger>
-              <SelectContent>
-                {sensitiveFields
-                  .filter(f => !tableNameValue || f.table_name === tableNameValue)
-                  .map((field) => (
-                    <SelectItem key={field.id} value={field.field_name}>
-                      {field.field_name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-            {errors.field_name && (
-              <p className="text-sm text-red-500">{errors.field_name.message}</p>
-            )}
-          </div>
+        {/* 申请理由 */}
+        <div className="space-y-2">
+          <Label htmlFor="reason">
+            申请理由 <span className="text-destructive">*</span>
+          </Label>
+          <Controller name={'reason'} control={control} render={({ field: controlledField }) => (
+            <Textarea
+              id="reason"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="请说明申请明文访问的理由"
+              rows={3}
+            />
+          )} />
+          {errors.reason && (
+            <p className="text-sm text-red-500">{errors.reason.message}</p>
+          )}
+        </div>
 
-          {/* 申请理由 */}
-          <div className="space-y-2">
-            <Label htmlFor="reason">
-              申请理由 <span className="text-destructive">*</span>
-            </Label>
-            <Controller name={'reason'} control={control} render={({ field: controlledField }) => (
-              <Textarea
-                id="reason"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="请说明申请明文访问的理由"
-                rows={3}
-              />
-            )} />
-            {errors.reason && (
-              <p className="text-sm text-red-500">{errors.reason.message}</p>
-            )}
-          </div>
+        {/* 密码 */}
+        <div className="space-y-2">
+          <Label htmlFor="password">
+            密码 <span className="text-destructive">*</span>
+          </Label>
+          <Controller name={'password'} control={control} render={({ field: controlledField }) => (
+            <Input
+              id="password"
+              type="password"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="请输入您的登录密码"
+            />
+          )} />
+          {errors.password && (
+            <p className="text-sm text-red-500">{errors.password.message}</p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            用于验证身份，验证通过后可查看明文数据（有效期1小时）
+          </p>
+        </div>
 
-          {/* 密码 */}
-          <div className="space-y-2">
-            <Label htmlFor="password">
-              密码 <span className="text-destructive">*</span>
-            </Label>
-            <Controller name={'password'} control={control} render={({ field: controlledField }) => (
-              <Input
-                id="password"
-                type="password"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="请输入您的登录密码"
-              />
-            )} />
-            {errors.password && (
-              <p className="text-sm text-red-500">{errors.password.message}</p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              用于验证身份，验证通过后可查看明文数据（有效期1小时）
-            </p>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? '提交中...' : '提交'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <div className="flex flex-wrap items-center justify-end gap-2 mt-4">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            取消
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? '提交中...' : '提交'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

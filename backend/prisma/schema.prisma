@@ -873,12 +873,12 @@ model owl_watermark_config {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   enabled       Boolean?  @default(true)
   lines         Json?
-  font_size     Int?      @default(24)
+  font_size     Int?      @default(20)
   font_weight   Int?      @default(400)
   color         String?   @default("#000000") @db.VarChar(7)
   opacity       Decimal?  @default(0.15) @db.Decimal(3, 2)
   rotation      Int?      @default(45)
-  spacing       Int?      @default(150)
+  spacing       Int?      @default(200)
   masking_rules Json?
   createdAt     DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt     DateTime? @default(now()) @map("updated_at") @db.Timestamp(6)

@@ -1,46 +1,27 @@
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext } from 'react';
 import { watermarkApi } from '@/lib/api';
+import { useStartupData } from '@/lib/hooks/use-startup-data';
 
 const WatermarkContext = createContext();
+const defaultConfig = {
+  enabled: false,
+  lines: [],
+  font_size: 20,
+  font_weight: '400',
+  color: '#000000',
+  opacity: 0.1,
+  rotation: 45,
+  spacing: 200,
+};
+const fetchConfig = async () => (await watermarkApi.getRendered()).data;
 
 export function WatermarkProvider({ children }) {
-  const [config, setConfig] = useState({
-    enabled: false,
-    lines: [],
-    font_size: 24,
-    font_weight: '400',
-    color: '#000000',
-    opacity: 0.1,
-    rotation: 45,
-    spacing: 150,
-  });
-  const [isLoading, setIsLoading] = useState(true);
-
-  // 初始加载配置
-  useEffect(() => {
-    loadConfig();
-  }, []);
-
-  const loadConfig = async () => {
-    try {
-      setIsLoading(true);
-      // 调用 getRendered API 来获取替换变量后的水印
-      const response = await watermarkApi.getRendered();
-      if (response.data) {
-        setConfig(response.data);
-      }
-    } catch (error) {
-      console.error('加载水印配置失败:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const { data: config, isLoading, refresh: loadConfig } = useStartupData('watermark', fetchConfig, defaultConfig);
 
   const updateConfig = async (newConfig) => {
     try {
       await watermarkApi.updateConfig(newConfig);
-      setConfig(newConfig);
       return true;
     } catch (error) {
       console.error('更新水印配置失败:', error);

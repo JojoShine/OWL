@@ -1,170 +1,76 @@
+import { Button, Space, Tag } from 'antd';
+import { Building2 } from 'lucide-react';
+import { getMenuIcon } from '@/lib/config/menu-icons';
 
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Plus, Edit, Trash2 } from 'lucide-react';
+const menuTypes = {
+  menu: { text: '菜单', color: 'processing' },
+  button: { text: '按钮', color: 'default' },
+  link: { text: '链接', color: 'default' },
+};
 
-/**
- * 菜单树节点渲染器
- */
-export function MenuTreeNode({
-  node,
-  onEdit,
-  onDelete,
-  onAddChild,
-  canCreate = true,
-  canUpdate = true,
-  canDelete = true
-}) {
-  const getTypeBadge = (type) => {
-    const typeMap = {
-      menu: { label: '菜单', variant: 'default' },
-      button: { label: '按钮', variant: 'secondary' },
-      link: { label: '链接', variant: 'outline' },
-    };
-    const config = typeMap[type] || typeMap.menu;
-    return <Badge variant={config.variant}>{config.label}</Badge>;
-  };
+export function menuTypeTag(type) {
+  const { text, color } = menuTypes[type] || menuTypes.menu;
+  return <Tag variant="outlined" color={color}>{text}</Tag>;
+}
 
-  const getStatusBadge = (status) => {
-    const statusMap = {
-      active: { label: '启用', variant: 'default' },
-      inactive: { label: '禁用', variant: 'secondary' },
-    };
-    const config = statusMap[status] || statusMap.active;
-    return <Badge variant={config.variant}>{config.label}</Badge>;
-  };
+export function hierarchyStatusTag(status) {
+  const active = status === 'active';
+  return <Tag variant="outlined" color={active ? 'success' : 'default'}>{active ? '启用' : '禁用'}</Tag>;
+}
 
+export function HierarchyNodeActions({ node, childLabel, onAddChild, onEdit, onDelete }) {
+  return (
+    <Space wrap size={4}>
+      {onAddChild && <Button type="link" size="small" autoInsertSpace={false}
+        aria-label={`给${node.name}添加${childLabel}`} onClick={() => onAddChild(node)}>添加{childLabel}</Button>}
+      {onEdit && <Button type="link" size="small" autoInsertSpace={false}
+        aria-label={`编辑 ${node.name}`} onClick={() => onEdit(node)}>编辑</Button>}
+      {onDelete && <Button danger type="link" size="small" autoInsertSpace={false}
+        aria-label={`删除 ${node.name}`} onClick={() => onDelete(node)}>删除</Button>}
+    </Space>
+  );
+}
+
+export function MenuTreeNode({ node, actions }) {
+  const Icon = getMenuIcon(node.icon);
   return (
     <>
-      {/* 节点信息 */}
-      <div className="flex-1">
-        <div className="flex items-center gap-2 mb-1">
+      <div className="min-w-0 flex-1">
+        <Space wrap size={6}>
+          <Icon size={16} aria-hidden="true" className="text-muted-foreground" />
           <span className="font-medium">{node.name}</span>
-          {getTypeBadge(node.type)}
-          {getStatusBadge(node.status)}
-          {!node.visible && <Badge variant="outline">隐藏</Badge>}
-        </div>
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          {node.path && (
-            <code className="bg-muted px-2 py-0.5 rounded text-xs">{node.path}</code>
-          )}
-          {node.icon && <span>图标: {node.icon}</span>}
-          {node.permission_code && (
-            <span>权限: {node.permission_code}</span>
-          )}
-          <span>排序: {node.sort}</span>
+          {menuTypeTag(node.type)}
+          {hierarchyStatusTag(node.status)}
+          {!node.visible && <Tag variant="outlined">隐藏</Tag>}
+        </Space>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+          {node.path && <code>{node.path}</code>}
+          {node.permission_code && <code>{node.permission_code}</code>}
+          <span>排序 {node.sort ?? '-'}</span>
         </div>
       </div>
-
-      {/* 操作按钮 */}
-      <div className="flex gap-2">
-        {canCreate && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onAddChild(node)}
-          >
-            <Plus className="h-3 w-3 mr-1" />
-            添加子菜单
-          </Button>
-        )}
-        {canUpdate && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onEdit(node)}
-          >
-            <Edit className="h-4 w-4" />
-          </Button>
-        )}
-        {canDelete && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onDelete(node)}
-          >
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        )}
-      </div>
+      {actions}
     </>
   );
 }
 
-/**
- * 部门树节点渲染器
- */
-export function DepartmentTreeNode({
-  node,
-  onEdit,
-  onDelete,
-  onAddChild,
-  canCreate = true,
-  canUpdate = true,
-  canDelete = true
-}) {
-  const getStatusBadge = (status) => {
-    const statusMap = {
-      active: { label: '启用', variant: 'default' },
-      inactive: { label: '禁用', variant: 'secondary' },
-    };
-    const config = statusMap[status] || statusMap.active;
-    return <Badge variant={config.variant}>{config.label}</Badge>;
-  };
-
+export function DepartmentTreeNode({ node, actions }) {
   return (
     <>
-      {/* 节点信息 */}
-      <div className="flex-1">
-        <div className="flex items-center gap-2 mb-1">
+      <div className="min-w-0 flex-1">
+        <Space wrap size={6}>
+          <Building2 size={16} aria-hidden="true" className="text-muted-foreground" />
           <span className="font-medium">{node.name}</span>
-          {getStatusBadge(node.status)}
-          {node.code && (
-            <code className="bg-muted px-2 py-0.5 rounded text-xs">{node.code}</code>
-          )}
-        </div>
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          {node.leader && (
-            <span>负责人: {node.leader.real_name || node.leader.username}</span>
-          )}
-          {node.description && (
-            <span className="max-w-md truncate">{node.description}</span>
-          )}
-          <span>排序: {node.sort}</span>
+          {node.code && <code className="text-xs text-muted-foreground">{node.code}</code>}
+          {hierarchyStatusTag(node.status)}
+        </Space>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+          {node.leader && <span>负责人 {node.leader.real_name || node.leader.username}</span>}
+          {node.description && <span>{node.description}</span>}
+          <span>排序 {node.sort ?? '-'}</span>
         </div>
       </div>
-
-      {/* 操作按钮 */}
-      <div className="flex gap-2">
-        {canCreate && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onAddChild(node)}
-          >
-            <Plus className="h-3 w-3 mr-1" />
-            添加子部门
-          </Button>
-        )}
-        {canUpdate && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onEdit(node)}
-          >
-            <Edit className="h-4 w-4" />
-          </Button>
-        )}
-        {canDelete && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onDelete(node)}
-          >
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        )}
-      </div>
+      {actions}
     </>
   );
 }

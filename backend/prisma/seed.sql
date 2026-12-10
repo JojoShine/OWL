@@ -1124,7 +1124,7 @@ ALTER SEQUENCE IF EXISTS owl_watermark_config_id_seq RESTART;
 INSERT INTO public."owl_watermark_config" ("id", "enabled", "lines", "font_size", "font_weight", "color", "opacity",
                                            "rotation", "spacing", "masking_rules", "created_at", "updated_at",
                                            "created_by")
-VALUES ('40713250-df1e-4173-aab6-e2a7f69c2a1d', true, '["{{user:email}}"]', 24, 400, '#000000', '0.10', 330, 300,
+VALUES ('40713250-df1e-4173-aab6-e2a7f69c2a1d', true, '["{{user:email}}"]', 20, 400, '#000000', '0.10', 330, 200,
         '{"email":{"type":"mask_middle","showCount":2},"phone":{"type":"hide_last","hideCount":4},"username":{"type":"hide","hideCount":3}}',
         '2025-12-09T21:56:43.407Z', '2025-12-10T08:13:40.186Z', '99e2337b-8676-4414-b71e-d5aff2008616');
 

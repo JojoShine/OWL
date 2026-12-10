@@ -1,17 +1,11 @@
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -141,195 +135,197 @@ export default function ApiMonitorFormDialog({ open, onOpenChange, monitor, onSu
   const enabledValue = watch('enabled');
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-hidden">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? '编辑监控配置' : '新增监控配置'}</DialogTitle>
-          <DialogDescription>
-            {isEdit ? '修改接口监控配置信息' : '填写接口监控配置信息'}
-          </DialogDescription>
-        </DialogHeader>
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      title={isEdit ? '编辑监控配置' : '新增监控配置'}
+      width={672}
+      centered
+      destroyOnHidden
+      styles={{ body: { maxHeight: 'calc(90vh - 112px)', overflowY: 'auto' } }}
+      footer={null}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">{isEdit ? '修改接口监控配置信息' : '填写接口监控配置信息'}</p>
+      <form onSubmit={handleSubmit(onSubmit)} className="max-h-[72vh] space-y-4 overflow-y-auto pr-1">
+        {/* 监控名称 */}
+        <div className="space-y-2">
+          <Label htmlFor="name">
+            监控名称 <span className="text-destructive">*</span>
+          </Label>
+          <Controller name={'name'} control={control} render={({ field: controlledField }) => (
+            <Input
+              id="name"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="例如：用户服务健康检查"
+            />
+          )} />
+          {errors.name && (
+            <p className="text-sm text-red-500">{errors.name.message}</p>
+          )}
+        </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="max-h-[72vh] space-y-4 overflow-y-auto pr-1">
-          {/* 监控名称 */}
+        {/* URL */}
+        <div className="space-y-2">
+          <Label htmlFor="url">
+            接口URL <span className="text-destructive">*</span>
+          </Label>
+          <Controller name={'url'} control={control} render={({ field: controlledField }) => (
+            <Input
+              id="url"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="https://api.example.com/health"
+            />
+          )} />
+          {errors.url && (
+            <p className="text-sm text-red-500">{errors.url.message}</p>
+          )}
+        </div>
+
+        {/* HTTP 方法 */}
+        <div className="space-y-2">
+          <Label>HTTP 方法</Label>
+          <Select
+            value={methodValue}
+            onValueChange={(value) => setValue('method', value)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="选择HTTP方法" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="GET">GET</SelectItem>
+              <SelectItem value="POST">POST</SelectItem>
+              <SelectItem value="PUT">PUT</SelectItem>
+              <SelectItem value="DELETE">DELETE</SelectItem>
+              <SelectItem value="PATCH">PATCH</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* 请求头 */}
+        <div className="space-y-2">
+          <Label htmlFor="headers">
+            请求头（JSON格式）
+            <span className="text-muted-foreground text-xs ml-2">可选</span>
+          </Label>
+          <Controller name={'headers'} control={control} render={({ field: controlledField }) => (
+            <Textarea
+              id="headers"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder={'{\n  "Content-Type": "application/json",\n  "Authorization": "Bearer token"\n}'}
+              rows={4}
+              className="font-mono text-sm"
+            />
+          )} />
+          {errors.headers && (
+            <p className="text-sm text-red-500">{errors.headers.message}</p>
+          )}
+        </div>
+
+        {/* 请求体 */}
+        <div className="space-y-2">
+          <Label htmlFor="body">
+            请求体
+            <span className="text-muted-foreground text-xs ml-2">可选</span>
+          </Label>
+          <Controller name={'body'} control={control} render={({ field: controlledField }) => (
+            <Textarea
+              id="body"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="POST/PUT 请求的请求体内容"
+              rows={3}
+              className="font-mono text-sm"
+            />
+          )} />
+        </div>
+
+        {/* 检测间隔和超时时间（两列布局） */}
+        <div className="grid gap-4 rounded-md border bg-muted/30 p-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="name">
-              监控名称 <span className="text-destructive">*</span>
-            </Label>
-            <Controller name={'name'} control={control} render={({ field: controlledField }) => (
+            <Label htmlFor="interval">检测间隔（秒）</Label>
+            <Controller name={'interval'} control={control} render={({ field: controlledField }) => (
               <Input
-                id="name"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="例如：用户服务健康检查"
-              />
-            )} />
-            {errors.name && (
-              <p className="text-sm text-red-500">{errors.name.message}</p>
-            )}
-          </div>
-
-          {/* URL */}
-          <div className="space-y-2">
-            <Label htmlFor="url">
-              接口URL <span className="text-destructive">*</span>
-            </Label>
-            <Controller name={'url'} control={control} render={({ field: controlledField }) => (
-              <Input
-                id="url"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="https://api.example.com/health"
-              />
-            )} />
-            {errors.url && (
-              <p className="text-sm text-red-500">{errors.url.message}</p>
-            )}
-          </div>
-
-          {/* HTTP 方法 */}
-          <div className="space-y-2">
-            <Label>HTTP 方法</Label>
-            <Select
-              value={methodValue}
-              onValueChange={(value) => setValue('method', value)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="选择HTTP方法" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="GET">GET</SelectItem>
-                <SelectItem value="POST">POST</SelectItem>
-                <SelectItem value="PUT">PUT</SelectItem>
-                <SelectItem value="DELETE">DELETE</SelectItem>
-                <SelectItem value="PATCH">PATCH</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* 请求头 */}
-          <div className="space-y-2">
-            <Label htmlFor="headers">
-              请求头（JSON格式）
-              <span className="text-muted-foreground text-xs ml-2">可选</span>
-            </Label>
-            <Controller name={'headers'} control={control} render={({ field: controlledField }) => (
-              <Textarea
-                id="headers"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder={'{\n  "Content-Type": "application/json",\n  "Authorization": "Bearer token"\n}'}
-                rows={4}
-                className="font-mono text-sm"
-              />
-            )} />
-            {errors.headers && (
-              <p className="text-sm text-red-500">{errors.headers.message}</p>
-            )}
-          </div>
-
-          {/* 请求体 */}
-          <div className="space-y-2">
-            <Label htmlFor="body">
-              请求体
-              <span className="text-muted-foreground text-xs ml-2">可选</span>
-            </Label>
-            <Controller name={'body'} control={control} render={({ field: controlledField }) => (
-              <Textarea
-                id="body"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="POST/PUT 请求的请求体内容"
-                rows={3}
-                className="font-mono text-sm"
-              />
-            )} />
-          </div>
-
-          {/* 检测间隔和超时时间（两列布局） */}
-          <div className="grid gap-4 rounded-md border bg-muted/30 p-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="interval">检测间隔（秒）</Label>
-              <Controller name={'interval'} control={control} render={({ field: controlledField }) => (
-                <Input
-                  id="interval"
-                  type="number"
-                  {...controlledField} value={Number.isNaN(controlledField.value) ? "" : controlledField.value ?? ""} onChange={(event) => controlledField.onChange(event.target.value === "" ? NaN : Number(event.target.value))}
-                  placeholder="60"
-                />
-              )} />
-              {errors.interval && (
-                <p className="text-sm text-red-500">{errors.interval.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="timeout">超时时间（秒）</Label>
-              <Controller name={'timeout'} control={control} render={({ field: controlledField }) => (
-                <Input
-                  id="timeout"
-                  type="number"
-                  {...controlledField} value={Number.isNaN(controlledField.value) ? "" : controlledField.value ?? ""} onChange={(event) => controlledField.onChange(event.target.value === "" ? NaN : Number(event.target.value))}
-                  placeholder="30"
-                />
-              )} />
-              {errors.timeout && (
-                <p className="text-sm text-red-500">{errors.timeout.message}</p>
-              )}
-            </div>
-          </div>
-
-          {/* 期望状态码 */}
-          <div className="space-y-2">
-            <Label htmlFor="expect_status">期望状态码</Label>
-            <Controller name={'expect_status'} control={control} render={({ field: controlledField }) => (
-              <Input
-                id="expect_status"
+                id="interval"
                 type="number"
                 {...controlledField} value={Number.isNaN(controlledField.value) ? "" : controlledField.value ?? ""} onChange={(event) => controlledField.onChange(event.target.value === "" ? NaN : Number(event.target.value))}
-                placeholder="200"
+                placeholder="60"
               />
             )} />
-            {errors.expect_status && (
-              <p className="text-sm text-red-500">{errors.expect_status.message}</p>
+            {errors.interval && (
+              <p className="text-sm text-red-500">{errors.interval.message}</p>
             )}
           </div>
 
-          {/* 期望响应内容 */}
           <div className="space-y-2">
-            <Label htmlFor="expect_response">
-              期望响应内容
-              <span className="text-muted-foreground text-xs ml-2">可选，支持子串匹配</span>
-            </Label>
-            <Controller name={'expect_response'} control={control} render={({ field: controlledField }) => (
+            <Label htmlFor="timeout">超时时间（秒）</Label>
+            <Controller name={'timeout'} control={control} render={({ field: controlledField }) => (
               <Input
-                id="expect_response"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="例如：success 或 ok"
+                id="timeout"
+                type="number"
+                {...controlledField} value={Number.isNaN(controlledField.value) ? "" : controlledField.value ?? ""} onChange={(event) => controlledField.onChange(event.target.value === "" ? NaN : Number(event.target.value))}
+                placeholder="30"
               />
             )} />
+            {errors.timeout && (
+              <p className="text-sm text-red-500">{errors.timeout.message}</p>
+            )}
           </div>
+        </div>
 
-          {/* 启用状态 */}
-          <div className="flex items-center justify-between">
-            <Label htmlFor="enabled">启用监控</Label>
-            <Switch
-              id="enabled"
-              checked={enabledValue}
-              onCheckedChange={(checked) => setValue('enabled', checked)}
+        {/* 期望状态码 */}
+        <div className="space-y-2">
+          <Label htmlFor="expect_status">期望状态码</Label>
+          <Controller name={'expect_status'} control={control} render={({ field: controlledField }) => (
+            <Input
+              id="expect_status"
+              type="number"
+              {...controlledField} value={Number.isNaN(controlledField.value) ? "" : controlledField.value ?? ""} onChange={(event) => controlledField.onChange(event.target.value === "" ? NaN : Number(event.target.value))}
+              placeholder="200"
             />
-          </div>
+          )} />
+          {errors.expect_status && (
+            <p className="text-sm text-red-500">{errors.expect_status.message}</p>
+          )}
+        </div>
 
-          <DialogFooter className="sticky bottom-0 border-t bg-background pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? '保存中...' : '保存'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        {/* 期望响应内容 */}
+        <div className="space-y-2">
+          <Label htmlFor="expect_response">
+            期望响应内容
+            <span className="text-muted-foreground text-xs ml-2">可选，支持子串匹配</span>
+          </Label>
+          <Controller name={'expect_response'} control={control} render={({ field: controlledField }) => (
+            <Input
+              id="expect_response"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="例如：success 或 ok"
+            />
+          )} />
+        </div>
+
+        {/* 启用状态 */}
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="enabled">启用监控</Label>
+          <Switch
+            id="enabled"
+            checked={enabledValue}
+            onCheckedChange={(checked) => setValue('enabled', checked)}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 sticky bottom-0 border-t bg-background pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            取消
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? '保存中...' : '保存'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

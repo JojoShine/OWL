@@ -31,7 +31,7 @@ export function AuthShell({
     >
       {coverUrl ? (
         <div
-          className="absolute inset-0 bg-cover bg-center"
+          className="absolute inset-0 bg-contain bg-center bg-no-repeat"
           style={{ backgroundImage: `url(${coverUrl})` }}
         />
       ) : null}

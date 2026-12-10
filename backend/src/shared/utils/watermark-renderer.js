@@ -99,12 +99,12 @@ getDefaultConfig() {
         '部门: {{user:department}}',
         '姓名: {{user:realName}}'
       ],
-      font_size: 24,
+      font_size: 20,
       font_weight: 400,
       color: '#000000',
       opacity: 0.15,
       rotation: 45,
-      spacing: 150,
+      spacing: 200,
       masking_rules: {
         username: { type: 'hide', hideCount: 3 },
         email: { type: 'mask_middle', showCount: 2 },

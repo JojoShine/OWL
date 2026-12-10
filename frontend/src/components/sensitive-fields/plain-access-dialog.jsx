@@ -1,17 +1,11 @@
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -99,86 +93,87 @@ export default function PlainAccessDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>申请查看明文</DialogTitle>
-          <DialogDescription>
-            验证您的身份以查看该记录的敏感字段明文
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      title="申请查看明文"
+      width={448}
+      centered
+      destroyOnHidden
+      footer={null}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">验证您的身份以查看该记录的敏感字段明文
             <br />
             <span className="text-xs text-muted-foreground">
               权限有效期为{expiryText}，仅对该记录生效，所有访问将被记录
-            </span>
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* 字段信息展示 */}
-          <div className="p-3 bg-muted rounded-lg space-y-1">
-            <p className="text-sm font-medium">申请查看的信息</p>
+            </span></p>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {/* 字段信息展示 */}
+        <div className="p-3 bg-muted rounded-lg space-y-1">
+          <p className="text-sm font-medium">申请查看的信息</p>
+          <p className="text-xs text-muted-foreground">
+            表名: <span className="font-mono">{tableName}</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            字段: <span className="font-mono">{fieldName}</span>
+          </p>
+          {recordId && (
             <p className="text-xs text-muted-foreground">
-              表名: <span className="font-mono">{tableName}</span>
+              记录ID: <span className="font-mono text-xs">{recordId.substring(0, 8)}...</span>
             </p>
-            <p className="text-xs text-muted-foreground">
-              字段: <span className="font-mono">{fieldName}</span>
-            </p>
-            {recordId && (
-              <p className="text-xs text-muted-foreground">
-                记录ID: <span className="font-mono text-xs">{recordId.substring(0, 8)}...</span>
-              </p>
-            )}
-          </div>
+          )}
+        </div>
 
-          {/* 申请理由 */}
-          <div className="space-y-2">
-            <Label htmlFor="reason">
-              申请理由 <span className="text-destructive">*</span>
-            </Label>
-            <Controller name={'reason'} control={control} render={({ field: controlledField }) => (
-              <Textarea
-                id="reason"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="请说明查看明文的理由"
-                rows={3}
-              />
-            )} />
-            {errors.reason && (
-              <p className="text-sm text-red-500">{errors.reason.message}</p>
-            )}
-          </div>
+        {/* 申请理由 */}
+        <div className="space-y-2">
+          <Label htmlFor="reason">
+            申请理由 <span className="text-destructive">*</span>
+          </Label>
+          <Controller name={'reason'} control={control} render={({ field: controlledField }) => (
+            <Textarea
+              id="reason"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="请说明查看明文的理由"
+              rows={3}
+            />
+          )} />
+          {errors.reason && (
+            <p className="text-sm text-red-500">{errors.reason.message}</p>
+          )}
+        </div>
 
-          {/* 密码 */}
-          <div className="space-y-2">
-            <Label htmlFor="password">
-              登录密码 <span className="text-destructive">*</span>
-            </Label>
-            <Controller name={'password'} control={control} render={({ field: controlledField }) => (
-              <Input
-                id="password"
-                type="password"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="请输入您的登录密码"
-              />
-            )} />
-            {errors.password && (
-              <p className="text-sm text-red-500">{errors.password.message}</p>
-            )}
-          </div>
+        {/* 密码 */}
+        <div className="space-y-2">
+          <Label htmlFor="password">
+            登录密码 <span className="text-destructive">*</span>
+          </Label>
+          <Controller name={'password'} control={control} render={({ field: controlledField }) => (
+            <Input
+              id="password"
+              type="password"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="请输入您的登录密码"
+            />
+          )} />
+          {errors.password && (
+            <p className="text-sm text-red-500">{errors.password.message}</p>
+          )}
+        </div>
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? '验证中...' : '确认'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <div className="flex flex-wrap items-center justify-end gap-2 mt-4">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            取消
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? '验证中...' : '确认'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

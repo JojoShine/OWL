@@ -1,10 +1,10 @@
-
+import { ProTable } from '@ant-design/pro-components/table';
+import { Button as AntButton, Modal, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { useCallback, useState, useEffect } from 'react';
 import {
   PlusIcon,
   RefreshCwIcon,
-  Edit2Icon,
-  TrashIcon,
   CheckCircleIcon,
   AlertTriangleIcon,
   BellIcon,
@@ -14,22 +14,7 @@ import { alertApi, emailTemplateApi } from '@/lib/api';
 import { toast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { useProTableProps } from '@/components/common/native-table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -40,20 +25,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Loading } from '@/components/ui/loading';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from '@/components/ui/pagination';
 import { PageHeader, PageShell, PageToolbar } from '@/components/layout/page-shell';
 
 export default function AlertsPage() {
@@ -75,7 +49,6 @@ export default function AlertsPage() {
   const [history, setHistory] = useState([]);
   const [historyPage, setHistoryPage] = useState(1);
   const [historyTotal, setHistoryTotal] = useState(0);
-  const [historyTotalPages, setHistoryTotalPages] = useState(1);
   const historyLimit = 10; // 每页10条
 
   // 统计数据
@@ -148,7 +121,6 @@ export default function AlertsPage() {
       });
       setHistory(response.data.items || []);
       setHistoryTotal(response.data.total || 0);
-      setHistoryTotalPages(Math.ceil((response.data.total || 0) / historyLimit));
     } catch (error) {
       console.error('加载告警历史失败:', error);
       toast.requestError(error, '加载告警历史失败');
@@ -326,21 +298,21 @@ export default function AlertsPage() {
 
   const getLevelBadge = (level) => {
     const config = {
-      info: { className: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300', label: '信息' },
-      warning: { className: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300', label: '警告' },
-      error: { className: 'bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300', label: '错误' },
-      critical: { className: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300', label: '严重' },
+      info: { color: 'processing', label: '信息' },
+      warning: { color: 'warning', label: '警告' },
+      error: { color: 'volcano', label: '错误' },
+      critical: { color: 'error', label: '严重' },
     };
 
     const c = config[level] || config.warning;
-    return <Badge className={c.className}>{c.label}</Badge>;
+    return <Tag variant="outlined" color={c.color}>{c.label}</Tag>;
   };
 
   const getStatusBadge = (status) => {
     return status === 'pending' ? (
-      <Badge variant="destructive">待处理</Badge>
+      <Tag variant="outlined" color="error">待处理</Tag>
     ) : (
-      <Badge variant="success">已解决</Badge>
+      <Tag variant="outlined" color="success">已解决</Tag>
     );
   };
 
@@ -356,85 +328,73 @@ export default function AlertsPage() {
   };
 
   // 分页渲染函数
-  const renderHistoryPagination = () => {
-    if (historyTotalPages <= 1) return null;
+  const rulesTableProps = useProTableProps({
+    onRefresh: loadData,
+    data: rules,
+    rowKey: "id",
+    tableKey: "alert-rules",
+    columns: [
+      {
+        key: 0,
+        label: "规则名称",
+        cellClassName: "font-medium",
+        render: (_, rule) => rule.name,
+      },
+      { key: 1, label: "监控类型", render: (_, rule) => getMetricTypeLabel(rule.metric_type) },
+      { key: 2, label: "监控指标", render: (_, rule) => rule.metric_name },
+      { key: 3, label: "条件", render: (_, rule) => <>{rule.condition} {rule.threshold}</> },
+      { key: 4, label: "级别", render: (_, rule) => getLevelBadge(rule.level) },
+      {
+        key: 5,
+        label: "状态",
+        render: (_, rule) => rule.enabled ? (
+            <Tag variant="outlined" color="success">启用</Tag>
+          ) : (
+            <Tag variant="outlined">禁用</Tag>
+          ),
+      },
+    ],
+    actions: (rule) => <>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleEdit(rule)}>编辑</AntButton>
+        <AntButton type="link" danger size="small" autoInsertSpace={false} onClick={() => handleDelete(rule.id)}>删除</AntButton>
+      </>,
+  });
 
-    const pages = [];
-    const maxVisiblePages = 5;
-
-    let startPage = Math.max(1, historyPage - Math.floor(maxVisiblePages / 2));
-    let endPage = Math.min(historyTotalPages, startPage + maxVisiblePages - 1);
-
-    if (endPage - startPage < maxVisiblePages - 1) {
-      startPage = Math.max(1, endPage - maxVisiblePages + 1);
-    }
-
-    for (let i = startPage; i <= endPage; i++) {
-      pages.push(
-        <PaginationItem key={i}>
-          <PaginationLink
-            onClick={() => setHistoryPage(i)}
-            isActive={i === historyPage}
-            className="cursor-pointer"
-          >
-            {i}
-          </PaginationLink>
-        </PaginationItem>
-      );
-    }
-
-    return (
-      <Pagination>
-        <PaginationContent>
-          <PaginationItem>
-            <PaginationPrevious
-              onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
-              className={historyPage === 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
-            />
-          </PaginationItem>
-
-          {startPage > 1 && (
-            <>
-              <PaginationItem>
-                <PaginationLink onClick={() => setHistoryPage(1)} className="cursor-pointer">
-                  1
-                </PaginationLink>
-              </PaginationItem>
-              {startPage > 2 && (
-                <PaginationItem>
-                  <PaginationEllipsis />
-                </PaginationItem>
-              )}
-            </>
-          )}
-
-          {pages}
-
-          {endPage < historyTotalPages && (
-            <>
-              {endPage < historyTotalPages - 1 && (
-                <PaginationItem>
-                  <PaginationEllipsis />
-                </PaginationItem>
-              )}
-              <PaginationItem>
-                <PaginationLink onClick={() => setHistoryPage(historyTotalPages)} className="cursor-pointer">
-                  {historyTotalPages}
-                </PaginationLink>
-              </PaginationItem>
-            </>
-          )}
-
-          <PaginationItem>
-            <PaginationNext
-              onClick={() => setHistoryPage((p) => Math.min(historyTotalPages, p + 1))}
-              className={historyPage === historyTotalPages ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
-            />
-          </PaginationItem>
-        </PaginationContent>
-      </Pagination>
-    );
-  };
+  const historyTableProps = useProTableProps({
+    onRefresh: loadData,
+    pagination: { page: historyPage, pageSize: historyLimit, total: historyTotal },
+    onPageChange: setHistoryPage,
+    data: history,
+    rowKey: "id",
+    tableKey: "alert-history",
+    columns: [
+      {
+        key: 0,
+        label: "时间",
+        cellClassName: "tabular-data text-sm max-w-xs",
+        render: (_, alert) => new Date(alert.created_at).toLocaleString('zh-CN'),
+      },
+      {
+        key: 1,
+        label: "规则名称",
+        cellClassName: "font-medium",
+        render: (_, alert) => alert.rule?.name || '-',
+      },
+      {
+        key: 2,
+        label: "告警信息",
+        cellClassName: "max-w-md",
+        render: (_, alert) => <div className="line-clamp-2" title={alert.message}>
+            {alert.message}
+          </div>,
+      },
+      { key: 3, label: "级别", render: (_, alert) => getLevelBadge(alert.level) },
+      { key: 4, label: "状态", render: (_, alert) => getStatusBadge(alert.status) },
+    ],
+    actions: (alert) => alert.status === 'pending' && (
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleResolve(alert.id)}>解决</AntButton>
+      ),
+  });
 
   return (
     <PageShell>
@@ -499,59 +459,7 @@ export default function AlertsPage() {
               ) : rules.length === 0 ? (
                 <EmptyState title="暂无告警规则" description="点击“新建规则”创建第一个规则" />
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>规则名称</TableHead>
-                      <TableHead>监控类型</TableHead>
-                      <TableHead>监控指标</TableHead>
-                      <TableHead>条件</TableHead>
-                      <TableHead>级别</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead>操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rules.map((rule) => (
-                      <TableRow key={rule.id}>
-                        <TableCell className="font-medium">{rule.name}</TableCell>
-                        <TableCell>{getMetricTypeLabel(rule.metric_type)}</TableCell>
-                        <TableCell>{rule.metric_name}</TableCell>
-                        <TableCell>
-                          {rule.condition} {rule.threshold}
-                        </TableCell>
-                        <TableCell>{getLevelBadge(rule.level)}</TableCell>
-                        <TableCell>
-                          {rule.enabled ? (
-                            <Badge variant="success">启用</Badge>
-                          ) : (
-                            <Badge variant="secondary">禁用</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button
-                              onClick={() => handleEdit(rule)}
-                              variant="ghost"
-                              size="sm"
-                              title="编辑"
-                            >
-                              <Edit2Icon className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              onClick={() => handleDelete(rule.id)}
-                              variant="ghost"
-                              size="sm"
-                              title="删除"
-                            >
-                              <TrashIcon className="h-4 w-4 text-red-500" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <ProTable {...rulesTableProps} />
               )}
             </CardContent>
           </Card>
@@ -569,349 +477,298 @@ export default function AlertsPage() {
               ) : history.length === 0 ? (
                 <EmptyState title="暂无告警历史" description="触发告警后会显示在这里" />
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>时间</TableHead>
-                      <TableHead>规则名称</TableHead>
-                      <TableHead>告警信息</TableHead>
-                      <TableHead>级别</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead>操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {history.map((alert) => (
-                      <TableRow key={alert.id}>
-                        <TableCell className="tabular-data text-sm max-w-xs">
-                          {new Date(alert.created_at).toLocaleString('zh-CN')}
-                        </TableCell>
-                        <TableCell className="font-medium">{alert.rule?.name || '-'}</TableCell>
-                        <TableCell className="max-w-md">
-                          <div className="line-clamp-2" title={alert.message}>
-                            {alert.message}
-                          </div>
-                        </TableCell>
-                        <TableCell>{getLevelBadge(alert.level)}</TableCell>
-                        <TableCell>{getStatusBadge(alert.status)}</TableCell>
-                        <TableCell>
-                          {alert.status === 'pending' && (
-                            <Button
-                              onClick={() => handleResolve(alert.id)}
-                              variant="outline"
-                              size="sm"
-                            >
-                              <CheckCircleIcon className="w-4 h-4 mr-1" />
-                              解决
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <ProTable {...historyTableProps} />
               )}
 
-              {/* 分页组件 */}
-              {!loading && history.length > 0 && (
-                <div className="mt-6 flex items-center justify-between">
-                  {/* 左侧：数量统计 */}
-                  <div className="text-sm text-muted-foreground">
-                    显示第 {(historyPage - 1) * historyLimit + 1}-{Math.min(historyPage * historyLimit, historyTotal)} 条，共 {historyTotal} 条
-                  </div>
-
-                  {/* 右侧：分页组件 */}
-                  <div>
-                    {renderHistoryPagination()}
-                  </div>
-                </div>
-              )}
             </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
 
       {/* 新建/编辑对话框 */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {editingRule ? '编辑告警规则' : '新建告警规则'}
-            </DialogTitle>
-            <DialogDescription>
-              配置监控指标的告警规则
-            </DialogDescription>
-          </DialogHeader>
+      <Modal
+        panelRef={connectModalDescription}
+        open={formOpen}
+        onCancel={() => setFormOpen(false)}
+        title={editingRule ? '编辑告警规则' : '新建告警规则'}
+        width={672}
+        centered
+        destroyOnHidden
+        styles={{ body: { maxHeight: 'calc(90vh - 112px)', overflowY: 'auto' } }}
+        footer={<>
+          <Button variant="outline" onClick={() => setFormOpen(false)}>
+            取消
+          </Button>
+          <Button onClick={handleSubmit}>
+            {editingRule ? '更新' : '创建'}
+          </Button>
+        </>}
+      >
+        <p data-modal-description className="mb-4 text-sm text-muted-foreground">配置监控指标的告警规则</p>
+        <div className="space-y-4 py-4">
+          {/* 规则名称 */}
+          <div className="space-y-2">
+            <Label htmlFor="name">规则名称<span className="ml-1 text-destructive">*</span></Label>
+            <Input
+              id="name"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="例如：CPU使用率过高告警"
+            />
+          </div>
 
-          <div className="space-y-4 py-4">
-            {/* 规则名称 */}
+          {/* 监控类型 */}
+          <div className="space-y-2">
+            <Label>监控类型</Label>
+            <Select
+              value={formData.metric_type}
+              onValueChange={(value) =>
+                setFormData({
+                  ...formData,
+                  metric_type: value,
+                  metric_name: metricOptions[value][0].value,
+                })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="system">系统</SelectItem>
+                <SelectItem value="application">应用</SelectItem>
+                <SelectItem value="database">数据库</SelectItem>
+                <SelectItem value="cache">缓存</SelectItem>
+                <SelectItem value="api_monitor">接口监控</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* 监控指标 */}
+          <div className="space-y-2">
+            <Label>监控指标</Label>
+            <Select
+              value={formData.metric_name}
+              onValueChange={(value) =>
+                setFormData({ ...formData, metric_name: value })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {metricOptions[formData.metric_type].map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* 告警条件和阈值 */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="name">规则名称<span className="ml-1 text-destructive">*</span></Label>
-              <Input
-                id="name"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="例如：CPU使用率过高告警"
-              />
+              <Label>条件</Label>
+              <Select
+                value={formData.condition}
+                onValueChange={(value) =>
+                  setFormData({ ...formData, condition: value })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value=">">&gt; 大于</SelectItem>
+                  <SelectItem value=">=">&gt;= 大于等于</SelectItem>
+                  <SelectItem value="<">&lt; 小于</SelectItem>
+                  <SelectItem value="<=">&lt;= 小于等于</SelectItem>
+                  <SelectItem value="==">== 等于</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
-            {/* 监控类型 */}
             <div className="space-y-2">
-              <Label>监控类型</Label>
-              <Select
-                value={formData.metric_type}
-                onValueChange={(value) =>
+              <Label htmlFor="threshold">阈值</Label>
+              <Input
+                id="threshold"
+                type="number"
+                value={formData.threshold}
+                onChange={(e) =>
                   setFormData({
                     ...formData,
-                    metric_type: value,
-                    metric_name: metricOptions[value][0].value,
+                    threshold: parseFloat(e.target.value),
                   })
                 }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="system">系统</SelectItem>
-                  <SelectItem value="application">应用</SelectItem>
-                  <SelectItem value="database">数据库</SelectItem>
-                  <SelectItem value="cache">缓存</SelectItem>
-                  <SelectItem value="api_monitor">接口监控</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 监控指标 */}
-            <div className="space-y-2">
-              <Label>监控指标</Label>
-              <Select
-                value={formData.metric_name}
-                onValueChange={(value) =>
-                  setFormData({ ...formData, metric_name: value })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {metricOptions[formData.metric_type].map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 告警条件和阈值 */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>条件</Label>
-                <Select
-                  value={formData.condition}
-                  onValueChange={(value) =>
-                    setFormData({ ...formData, condition: value })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value=">">&gt; 大于</SelectItem>
-                    <SelectItem value=">=">&gt;= 大于等于</SelectItem>
-                    <SelectItem value="<">&lt; 小于</SelectItem>
-                    <SelectItem value="<=">&lt;= 小于等于</SelectItem>
-                    <SelectItem value="==">== 等于</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="threshold">阈值</Label>
-                <Input
-                  id="threshold"
-                  type="number"
-                  value={formData.threshold}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      threshold: parseFloat(e.target.value),
-                    })
-                  }
-                />
-              </div>
-            </div>
-
-            {/* 告警级别 */}
-            <div className="space-y-2">
-              <Label>告警级别</Label>
-              <Select
-                value={formData.level}
-                onValueChange={(value) => setFormData({ ...formData, level: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="info">信息</SelectItem>
-                  <SelectItem value="warning">警告</SelectItem>
-                  <SelectItem value="error">错误</SelectItem>
-                  <SelectItem value="critical">严重</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 启用状态 */}
-            <div className="flex items-center justify-between">
-              <Label htmlFor="enabled">启用规则</Label>
-              <Switch
-                id="enabled"
-                checked={formData.enabled}
-                onCheckedChange={(checked) =>
-                  setFormData({ ...formData, enabled: checked })
-                }
               />
-            </div>
-
-            {/* 告警配置 */}
-            <div className="pt-4 border-t space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-medium">邮件告警配置</h3>
-                  <p className="text-sm text-muted-foreground">
-                    触发告警时发送邮件通知
-                  </p>
-                </div>
-                <Switch
-                  id="alert_enabled"
-                  checked={formData.alert_enabled}
-                  onCheckedChange={(checked) =>
-                    setFormData({ ...formData, alert_enabled: checked })
-                  }
-                />
-              </div>
-
-              {formData.alert_enabled && (
-                <div className="space-y-4 pl-4 border-l-2">
-                  {/* 邮件模版选择 */}
-                  <div className="space-y-2">
-                    <Label htmlFor="alert_template">
-                      告警邮件模版 <span className="text-destructive">*</span>
-                    </Label>
-                    <Select
-                      value={formData.alert_template_id}
-                      onValueChange={(value) =>
-                        setFormData({ ...formData, alert_template_id: value })
-                      }
-                    >
-                      <SelectTrigger id="alert_template">
-                        <SelectValue placeholder="选择邮件模版" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {emailTemplates.length === 0 ? (
-                          <EmptyState title="暂无可用模版" description="请先创建邮件模版" compact />
-                        ) : (
-                          emailTemplates.map((template) => (
-                            <SelectItem key={template.id} value={template.id}>
-                              {template.name} - {template.subject}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* 告警接收人 */}
-                  <div className="space-y-2">
-                    <Label>
-                      告警接收人 <span className="text-destructive">*</span>
-                    </Label>
-                    <div className="flex gap-2">
-                      <Input
-                        value={recipientInput}
-                        onChange={(e) => setRecipientInput(e.target.value)}
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddRecipient();
-                          }
-                        }}
-                        placeholder="输入邮箱地址，按回车添加"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleAddRecipient}
-                      >
-                        添加
-                      </Button>
-                    </div>
-
-                    {/* 接收人列表 */}
-                    {formData.alert_recipients.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {formData.alert_recipients.map((email) => (
-                          <Badge key={email} variant="secondary">
-                            {email}
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveRecipient(email)}
-                              className="ml-1 hover:text-destructive"
-                            >
-                              ×
-                            </button>
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 告警间隔 */}
-                  <div className="space-y-2">
-                    <Label htmlFor="alert_interval">
-                      告警间隔（秒）
-                    </Label>
-                    <Input
-                      id="alert_interval"
-                      type="number"
-                      value={formData.alert_interval}
-                      onChange={(e) =>
-                        setFormData({ ...formData, alert_interval: parseInt(e.target.value) || 1800 })
-                      }
-                      min="60"
-                      max="86400"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      持续异常时的告警发送间隔，最小60秒（1分钟），最大86400秒（24小时），默认1800秒（30分钟）
-                    </p>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
-          <DialogFooter className="border-t pt-4">
-            <Button variant="outline" onClick={() => setFormOpen(false)}>
-              取消
-            </Button>
-            <Button onClick={handleSubmit}>
-              {editingRule ? '更新' : '创建'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          {/* 告警级别 */}
+          <div className="space-y-2">
+            <Label>告警级别</Label>
+            <Select
+              value={formData.level}
+              onValueChange={(value) => setFormData({ ...formData, level: value })}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="info">信息</SelectItem>
+                <SelectItem value="warning">警告</SelectItem>
+                <SelectItem value="error">错误</SelectItem>
+                <SelectItem value="critical">严重</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* 启用状态 */}
+          <div className="flex items-center justify-between">
+            <Label htmlFor="enabled">启用规则</Label>
+            <Switch
+              id="enabled"
+              checked={formData.enabled}
+              onCheckedChange={(checked) =>
+                setFormData({ ...formData, enabled: checked })
+              }
+            />
+          </div>
+
+          {/* 告警配置 */}
+          <div className="pt-4 border-t space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-medium">邮件告警配置</h3>
+                <p className="text-sm text-muted-foreground">
+                  触发告警时发送邮件通知
+                </p>
+              </div>
+              <Switch
+                id="alert_enabled"
+                checked={formData.alert_enabled}
+                onCheckedChange={(checked) =>
+                  setFormData({ ...formData, alert_enabled: checked })
+                }
+              />
+            </div>
+
+            {formData.alert_enabled && (
+              <div className="space-y-4 pl-4 border-l-2">
+                {/* 邮件模版选择 */}
+                <div className="space-y-2">
+                  <Label htmlFor="alert_template">
+                    告警邮件模版 <span className="text-destructive">*</span>
+                  </Label>
+                  <Select
+                    value={formData.alert_template_id}
+                    onValueChange={(value) =>
+                      setFormData({ ...formData, alert_template_id: value })
+                    }
+                  >
+                    <SelectTrigger id="alert_template">
+                      <SelectValue placeholder="选择邮件模版" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {emailTemplates.length === 0 ? (
+                        <EmptyState title="暂无可用模版" description="请先创建邮件模版" compact />
+                      ) : (
+                        emailTemplates.map((template) => (
+                          <SelectItem key={template.id} value={template.id}>
+                            {template.name} - {template.subject}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* 告警接收人 */}
+                <div className="space-y-2">
+                  <Label>
+                    告警接收人 <span className="text-destructive">*</span>
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={recipientInput}
+                      onChange={(e) => setRecipientInput(e.target.value)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddRecipient();
+                        }
+                      }}
+                      placeholder="输入邮箱地址，按回车添加"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleAddRecipient}
+                    >
+                      添加
+                    </Button>
+                  </div>
+
+                  {/* 接收人列表 */}
+                  {formData.alert_recipients.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {formData.alert_recipients.map((email) => (
+                        <Tag variant="outlined" key={email}>
+                          {email}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveRecipient(email)}
+                            className="ml-1 hover:text-destructive"
+                          >
+                            ×
+                          </button>
+                        </Tag>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 告警间隔 */}
+                <div className="space-y-2">
+                  <Label htmlFor="alert_interval">
+                    告警间隔（秒）
+                  </Label>
+                  <Input
+                    id="alert_interval"
+                    type="number"
+                    value={formData.alert_interval}
+                    onChange={(e) =>
+                      setFormData({ ...formData, alert_interval: parseInt(e.target.value) || 1800 })
+                    }
+                    min="60"
+                    max="86400"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    持续异常时的告警发送间隔，最小60秒（1分钟），最大86400秒（24小时），默认1800秒（30分钟）
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </Modal>
 
       {/* 删除确认对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={deleteDialog.open}
-        onOpenChange={(open) => setDeleteDialog({ open, ruleId: null })}
-        onConfirm={handleConfirmDelete}
         title="删除告警规则"
-        description="确定要删除这个告警规则吗？删除后无法恢复。"
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setDeleteDialog({ open: false, ruleId: null })}
+        onOk={() => { handleConfirmDelete(); setDeleteDialog({ open: false, ruleId: null }); }}
+      >
+        <p data-modal-description className="text-muted-foreground">确定要删除这个告警规则吗？删除后无法恢复。</p>
+      </Modal>
     </PageShell>
   );
 }

@@ -1,3 +1,6 @@
+import { ProTable } from '@ant-design/pro-components/table';
+import { Button as AntButton, Modal, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useCallback, useState, useEffect } from 'react';
@@ -6,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
@@ -15,18 +17,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { DataTable } from '@/components/common/DataTable';
+import { useProTableProps } from '@/components/common/native-table';
 import { PageHeader, PageShell, PageSurface, PageWorkspace } from '@/components/layout/page-shell';
 import { toast } from '@/components/ui/toast';
-import { Edit, Play, BookOpen, Copy, Check } from 'lucide-react';
+import { Play, BookOpen, Copy, Check } from 'lucide-react';
 
 const CHART_TYPES = [
   { value: 'bar', label: '柱状图' },
@@ -134,11 +128,11 @@ export default function DashboardWidgetsPage() {
 
   const columns = [
     { key: 'sort_order', label: '序号', render: (v) => <span className="text-muted-foreground">{v}</span> },
-    { key: 'title', label: '卡片名称', cellClassName: 'font-medium', mobilePrimary: true },
+    { key: 'title', label: '卡片名称', cellClassName: 'font-medium' },
     {
       key: 'widget_type',
       label: '类型',
-      render: (v) => <Badge variant="outline">{v === 'chart' ? '图表' : '数字指标'}</Badge>,
+      render: (v) => <Tag variant="outlined">{v === 'chart' ? '图表' : '数字指标'}</Tag>,
     },
     {
       key: 'chart_type',
@@ -150,9 +144,24 @@ export default function DashboardWidgetsPage() {
     {
       key: 'enabled',
       label: '状态',
-      render: (v) => <Badge variant={v ? 'default' : 'secondary'}>{v ? '启用' : '禁用'}</Badge>,
+      render: (v) => <Tag variant="outlined" color={v ? 'success' : 'default'}>{v ? '启用' : '禁用'}</Tag>,
     },
   ];
+
+  const tableProps = useProTableProps({
+    onRefresh: fetchWidgets,
+    columns,
+    data: widgets,
+    loading,
+    emptyText: "暂无概览卡片",
+    pagination: { page, total, pageSize: limit },
+    onPageChange: setPage,
+    actions: (row) => (
+      <>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => openEdit(row)} aria-label={`编辑卡片 ${row.title}`}>编辑</AntButton>
+      </>
+    ),
+  });
 
   return (
     <PageShell>
@@ -169,156 +178,144 @@ export default function DashboardWidgetsPage() {
       />
       <PageWorkspace>
       <PageSurface className="p-0">
-        <DataTable
-          columns={columns}
-          data={widgets}
-          loading={loading}
-          emptyText="暂无概览卡片"
-          pagination={{ page, total, pageSize: limit }}
-          onPageChange={setPage}
-          actions={(row) => (
-            <div className="flex justify-end">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => openEdit(row)}
-                aria-label={`编辑卡片 ${row.title}`}
-              >
-                <Edit className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
-        />
+        <ProTable {...tableProps} />
       </PageSurface>
       </PageWorkspace>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="flex max-w-2xl max-h-[85dvh] flex-col gap-0 overflow-hidden p-0">
-          <DialogHeader className="shrink-0 border-b px-6 py-5 pr-12">
-            <DialogTitle>编辑卡片：{editingWidget?.title}</DialogTitle>
-            <DialogDescription>
-              修改 SQL 查询以自定义概览数据，仅支持 SELECT 语句
-            </DialogDescription>
-          </DialogHeader>
-          {editingWidget && (
-            <div className="min-h-0 space-y-5 overflow-y-auto px-6 py-5">
-              <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-4 text-sm sm:grid-cols-2">
+      <Modal
+        panelRef={connectModalDescription}
+        open={dialogOpen}
+        onCancel={() => setDialogOpen(false)}
+        title={<>编辑卡片：{editingWidget?.title}</>}
+        width={672}
+        centered
+        destroyOnHidden
+        styles={{ body: { maxHeight: 'calc(85dvh - 112px)', overflowY: 'auto' } }}
+        footer={<>
+          <Button variant="outline" onClick={() => setDialogOpen(false)}>取消</Button>
+          <Button onClick={handleSave} disabled={saving}>{saving ? '保存中...' : '保存'}</Button>
+        </>}
+      >
+        <p data-modal-description className="mb-4 text-sm text-muted-foreground">修改 SQL 查询以自定义概览数据，仅支持 SELECT 语句</p>
+        {editingWidget && (
+          <div className="min-h-0 space-y-5 overflow-y-auto px-6 py-5">
+            <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-4 text-sm sm:grid-cols-2">
+              <div>
+                <span className="text-muted-foreground">类型：</span>
+                {editingWidget.widget_type === 'chart' ? '图表' : '数字指标'}
+              </div>
+              {editingWidget.widget_type === 'chart' && (
                 <div>
-                  <span className="text-muted-foreground">类型：</span>
-                  {editingWidget.widget_type === 'chart' ? '图表' : '数字指标'}
+                  <span className="text-muted-foreground">图表类型：</span>
+                  {CHART_TYPES.find(c => c.value === editingWidget.chart_type)?.label}
                 </div>
-                {editingWidget.widget_type === 'chart' && (
-                  <div>
-                    <span className="text-muted-foreground">图表类型：</span>
-                    {CHART_TYPES.find(c => c.value === editingWidget.chart_type)?.label}
-                  </div>
-                )}
-                {editingWidget.x_key && (
-                  <div>
-                    <span className="text-muted-foreground">X 轴字段：</span>
-                    <code className="bg-muted px-1 rounded">{editingWidget.x_key}</code>
-                  </div>
-                )}
-                {editingWidget.data_key && (
-                  <div>
-                    <span className="text-muted-foreground">数值字段：</span>
-                    <code className="bg-muted px-1 rounded">{editingWidget.data_key}</code>
-                  </div>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="widget-sql">SQL 查询（只允许 SELECT）</Label>
-                {editingWidget.widget_type === 'metric' ? (
-                  <div className="rounded-md bg-muted/50 border px-3 py-2 text-xs text-muted-foreground space-y-1">
-                    <p className="font-medium text-foreground">数字指标 SQL 说明</p>
-                    <p>查询须返回单行单列，列名即为展示的数值字段（对应“数值字段”配置）。</p>
-                    <p>示例：</p>
-                    <code className="block bg-muted rounded px-2 py-1 font-mono">
-                      SELECT COUNT(*) AS value FROM owl_users WHERE enabled = true
-                    </code>
-                  </div>
-                ) : (
-                  <div className="rounded-md bg-muted/50 border px-3 py-2 text-xs text-muted-foreground space-y-1">
-                    <p className="font-medium text-foreground">图表 SQL 说明</p>
-                    <p>查询须返回多行数据，每行包含 X 轴字段和数值字段（对应上方“X 轴字段”和“数值字段”配置）。</p>
-                    {editingWidget.chart_type === 'pie' ? (
-                      <>
-                        <p>饼图示例（name 为分类，value 为数值）：</p>
-                        <code className="block bg-muted rounded px-2 py-1 font-mono whitespace-pre overflow-x-auto">
-                          {`SELECT role AS name, COUNT(*) AS value\nFROM owl_users GROUP BY role`}
-                        </code>
-                      </>
-                    ) : (
-                      <>
-                        <p>折线/柱状/面积图示例（date 为 X 轴，count 为数值）：</p>
-                        <code className="block bg-muted rounded px-2 py-1 font-mono whitespace-pre overflow-x-auto">
-                          {`SELECT DATE(created_at) AS date, COUNT(*) AS count\nFROM owl_users\nGROUP BY DATE(created_at)\nORDER BY date DESC LIMIT 7`}
-                        </code>
-                      </>
-                    )}
-                  </div>
-                )}
-                <Textarea
-                  id="widget-sql"
-                  value={sqlQuery}
-                  onChange={(e) => setSqlQuery(e.target.value)}
-                  rows={8}
-                  className="font-mono text-sm"
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Switch id="widget-enabled" checked={enabled} onCheckedChange={setEnabled} />
-                  <Label htmlFor="widget-enabled">启用卡片</Label>
+              )}
+              {editingWidget.x_key && (
+                <div>
+                  <span className="text-muted-foreground">X 轴字段：</span>
+                  <code className="bg-muted px-1 rounded">{editingWidget.x_key}</code>
                 </div>
-                <Button variant="outline" size="sm" onClick={handleTest} disabled={testing}>
-                  <Play className="h-4 w-4 mr-2" />
-                  {testing ? '执行中...' : '测试 SQL'}
-                </Button>
-              </div>
-              {testResult && (
-                <div className={`rounded-md p-3 text-sm font-mono whitespace-pre-wrap ${testResult.success ? 'bg-muted' : 'bg-destructive/10 text-destructive'}`}>
-                  {testResult.success
-                    ? `返回 ${testResult.data.length} 条数据：\n${JSON.stringify(testResult.data.slice(0, 3), null, 2)}`
-                    : `错误：${testResult.error}`}
+              )}
+              {editingWidget.data_key && (
+                <div>
+                  <span className="text-muted-foreground">数值字段：</span>
+                  <code className="bg-muted px-1 rounded">{editingWidget.data_key}</code>
                 </div>
               )}
             </div>
-          )}
-          <DialogFooter className="shrink-0 border-t bg-muted/30 px-6 py-4">
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>取消</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? '保存中...' : '保存'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
-        <DialogContent className="flex max-w-2xl max-h-[85dvh] flex-col gap-0 overflow-hidden p-0">
-          <DialogHeader className="shrink-0 border-b px-6 py-5 pr-12">
-            <DialogTitle>SQL 查询帮助文档</DialogTitle>
-            <DialogDescription>PostgreSQL 常用查询语法参考，仅支持 SELECT 语句</DialogDescription>
-          </DialogHeader>
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
-            <Section title="数字指标：返回单个数值">
-              {`-- 统计总数\nSELECT COUNT(*) AS value FROM 表名;\n\n-- 条件统计\nSELECT COUNT(*) AS value FROM 表名 WHERE 条件列 = '值';\n\n-- 求和\nSELECT SUM(数值列) AS value FROM 表名;\n\n-- 计算天数差（如系统运行天数）\nSELECT EXTRACT(DAY FROM NOW() - MIN(created_at))::int AS value FROM 表名;`}
-            </Section>
-            <Section title="折线 / 柱状 / 面积图：按时间分组">
-              {`-- 按天统计（最近 7 天）\nSELECT\n  TO_CHAR(created_at, 'MM-DD') AS date,\n  COUNT(*) AS count\nFROM 表名\nWHERE created_at >= NOW() - INTERVAL '7 days'\nGROUP BY TO_CHAR(created_at, 'MM-DD')\nORDER BY MIN(created_at);\n\n-- 按月统计\nSELECT\n  TO_CHAR(created_at, 'YYYY-MM') AS month,\n  COUNT(*) AS count\nFROM 表名\nGROUP BY TO_CHAR(created_at, 'YYYY-MM')\nORDER BY month;`}
-            </Section>
-            <Section title="饼图：按分类统计占比">
-              {`-- 按某列分类统计\nSELECT\n  分类列 AS name,\n  COUNT(*) AS value\nFROM 表名\nGROUP BY 分类列\nORDER BY value DESC;\n\n-- 使用 CASE 自定义分类标签\nSELECT\n  CASE\n    WHEN 数值列 > 100 THEN '大'\n    WHEN 数值列 > 10  THEN '中'\n    ELSE '小'\n  END AS name,\n  COUNT(*) AS value\nFROM 表名\nGROUP BY 1;`}
-            </Section>
-            <Section title="常用 PostgreSQL 日期函数">
-              {`NOW()                          -- 当前时间\nCURRENT_DATE                   -- 当前日期\nNOW() - INTERVAL '7 days'      -- 7 天前\nDATE_TRUNC('day', created_at)  -- 截断到天\nTO_CHAR(created_at, 'YYYY-MM-DD') -- 格式化日期\nEXTRACT(HOUR FROM created_at)  -- 提取小时`}
-            </Section>
-            <Section title="常用聚合函数">
-              {`COUNT(*)          -- 行数\nCOUNT(DISTINCT 列) -- 去重计数\nSUM(列)            -- 求和\nAVG(列)            -- 平均值\nMAX(列)            -- 最大值\nMIN(列)            -- 最小值`}
-            </Section>
-            <Section title="子查询示例">
-              {`-- 用子查询计算占比\nSELECT\n  分类列 AS name,\n  COUNT(*) AS value,\n  ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM 表名), 1) AS pct\nFROM 表名\nGROUP BY 分类列;`}
-            </Section>
+            <div className="space-y-2">
+              <Label htmlFor="widget-sql">SQL 查询（只允许 SELECT）</Label>
+              {editingWidget.widget_type === 'metric' ? (
+                <div className="rounded-md bg-muted/50 border px-3 py-2 text-xs text-muted-foreground space-y-1">
+                  <p className="font-medium text-foreground">数字指标 SQL 说明</p>
+                  <p>查询须返回单行单列，列名即为展示的数值字段（对应“数值字段”配置）。</p>
+                  <p>示例：</p>
+                  <code className="block bg-muted rounded px-2 py-1 font-mono">
+                    SELECT COUNT(*) AS value FROM owl_users WHERE enabled = true
+                  </code>
+                </div>
+              ) : (
+                <div className="rounded-md bg-muted/50 border px-3 py-2 text-xs text-muted-foreground space-y-1">
+                  <p className="font-medium text-foreground">图表 SQL 说明</p>
+                  <p>查询须返回多行数据，每行包含 X 轴字段和数值字段（对应上方“X 轴字段”和“数值字段”配置）。</p>
+                  {editingWidget.chart_type === 'pie' ? (
+                    <>
+                      <p>饼图示例（name 为分类，value 为数值）：</p>
+                      <code className="block bg-muted rounded px-2 py-1 font-mono whitespace-pre overflow-x-auto">
+                        {`SELECT role AS name, COUNT(*) AS value\nFROM owl_users GROUP BY role`}
+                      </code>
+                    </>
+                  ) : (
+                    <>
+                      <p>折线/柱状/面积图示例（date 为 X 轴，count 为数值）：</p>
+                      <code className="block bg-muted rounded px-2 py-1 font-mono whitespace-pre overflow-x-auto">
+                        {`SELECT DATE(created_at) AS date, COUNT(*) AS count\nFROM owl_users\nGROUP BY DATE(created_at)\nORDER BY date DESC LIMIT 7`}
+                      </code>
+                    </>
+                  )}
+                </div>
+              )}
+              <Textarea
+                id="widget-sql"
+                value={sqlQuery}
+                onChange={(e) => setSqlQuery(e.target.value)}
+                rows={8}
+                className="font-mono text-sm"
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Switch id="widget-enabled" checked={enabled} onCheckedChange={setEnabled} />
+                <Label htmlFor="widget-enabled">启用卡片</Label>
+              </div>
+              <Button variant="outline" size="sm" onClick={handleTest} disabled={testing}>
+                <Play className="h-4 w-4 mr-2" />
+                {testing ? '执行中...' : '测试 SQL'}
+              </Button>
+            </div>
+            {testResult && (
+              <div className={`rounded-md p-3 text-sm font-mono whitespace-pre-wrap ${testResult.success ? 'bg-muted' : 'bg-destructive/10 text-destructive'}`}>
+                {testResult.success
+                  ? `返回 ${testResult.data.length} 条数据：\n${JSON.stringify(testResult.data.slice(0, 3), null, 2)}`
+                  : `错误：${testResult.error}`}
+              </div>
+            )}
           </div>
-        </DialogContent>
-      </Dialog>
+        )}
+      </Modal>
+      <Modal
+        panelRef={connectModalDescription}
+        open={helpOpen}
+        onCancel={() => setHelpOpen(false)}
+        title="SQL 查询帮助文档"
+        width={672}
+        centered
+        destroyOnHidden
+        styles={{ body: { maxHeight: 'calc(85dvh - 112px)', overflowY: 'auto' } }}
+        footer={null}
+      >
+        <p data-modal-description className="mb-4 text-sm text-muted-foreground">PostgreSQL 常用查询语法参考，仅支持 SELECT 语句</p>
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+          <Section title="数字指标：返回单个数值">
+            {`-- 统计总数\nSELECT COUNT(*) AS value FROM 表名;\n\n-- 条件统计\nSELECT COUNT(*) AS value FROM 表名 WHERE 条件列 = '值';\n\n-- 求和\nSELECT SUM(数值列) AS value FROM 表名;\n\n-- 计算天数差（如系统运行天数）\nSELECT EXTRACT(DAY FROM NOW() - MIN(created_at))::int AS value FROM 表名;`}
+          </Section>
+          <Section title="折线 / 柱状 / 面积图：按时间分组">
+            {`-- 按天统计（最近 7 天）\nSELECT\n  TO_CHAR(created_at, 'MM-DD') AS date,\n  COUNT(*) AS count\nFROM 表名\nWHERE created_at >= NOW() - INTERVAL '7 days'\nGROUP BY TO_CHAR(created_at, 'MM-DD')\nORDER BY MIN(created_at);\n\n-- 按月统计\nSELECT\n  TO_CHAR(created_at, 'YYYY-MM') AS month,\n  COUNT(*) AS count\nFROM 表名\nGROUP BY TO_CHAR(created_at, 'YYYY-MM')\nORDER BY month;`}
+          </Section>
+          <Section title="饼图：按分类统计占比">
+            {`-- 按某列分类统计\nSELECT\n  分类列 AS name,\n  COUNT(*) AS value\nFROM 表名\nGROUP BY 分类列\nORDER BY value DESC;\n\n-- 使用 CASE 自定义分类标签\nSELECT\n  CASE\n    WHEN 数值列 > 100 THEN '大'\n    WHEN 数值列 > 10  THEN '中'\n    ELSE '小'\n  END AS name,\n  COUNT(*) AS value\nFROM 表名\nGROUP BY 1;`}
+          </Section>
+          <Section title="常用 PostgreSQL 日期函数">
+            {`NOW()                          -- 当前时间\nCURRENT_DATE                   -- 当前日期\nNOW() - INTERVAL '7 days'      -- 7 天前\nDATE_TRUNC('day', created_at)  -- 截断到天\nTO_CHAR(created_at, 'YYYY-MM-DD') -- 格式化日期\nEXTRACT(HOUR FROM created_at)  -- 提取小时`}
+          </Section>
+          <Section title="常用聚合函数">
+            {`COUNT(*)          -- 行数\nCOUNT(DISTINCT 列) -- 去重计数\nSUM(列)            -- 求和\nAVG(列)            -- 平均值\nMAX(列)            -- 最大值\nMIN(列)            -- 最小值`}
+          </Section>
+          <Section title="子查询示例">
+            {`-- 用子查询计算占比\nSELECT\n  分类列 AS name,\n  COUNT(*) AS value,\n  ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM 表名), 1) AS pct\nFROM 表名\nGROUP BY 分类列;`}
+          </Section>
+        </div>
+      </Modal>
     </PageShell>
   );
 }

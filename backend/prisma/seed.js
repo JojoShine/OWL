@@ -18,6 +18,8 @@ async function seed(db, tables) {
       if (rows.length) throw new Error('数据库已有数据，拒绝重复 seed：' + table);
     }
     for (const statement of splitSql(sql)) await tx.$executeRawUnsafe(statement);
+    const overviewWidgets = fs.readFileSync(path.join(__dirname, 'migrations', '20261210000000_dashboard_overview_widgets', 'migration.sql'), 'utf8');
+    await tx.$executeRawUnsafe(overviewWidgets);
     const changed = await tx.owl_users.updateMany({ where: { username: 'admin' }, data: { password: adminHash, updatedAt: new Date() } });
     if (changed.count !== 1) throw new Error('初始化管理员账号失败');
     await tx.owl_users.updateMany({ where: { username: { in: ['manager','user'] } }, data: { password: disabledHash, status: 'inactive', updatedAt: new Date() } });

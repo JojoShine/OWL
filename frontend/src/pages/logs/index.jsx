@@ -291,6 +291,7 @@ export default function LogsPage() {
             <LogTable
               type={tableType}
               logs={logs}
+              onRefresh={loadLogs}
               loading={loading}
               pagination={pagination}
               onPageChange={handlePageChange}

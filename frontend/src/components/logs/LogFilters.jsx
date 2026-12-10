@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { SearchFilter } from '@/components/common/SearchFilter';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
 
 export default function LogFilters({ type, filters, onChange }) {
   const [localFilters, setLocalFilters] = useState(filters);
@@ -180,13 +181,12 @@ export default function LogFilters({ type, filters, onChange }) {
   const fields = getFilterFields();
 
   return (
-    <SearchFilter
-      fields={fields}
-      values={filterValues}
-      onChange={handleFilterValuesChange}
-      onSearch={handleApply}
-      onReset={handleReset}
-      variant="toolbar"
-    />
+    <BetaSchemaForm {...queryFormProps({
+      fields: fields,
+      values: filterValues,
+      onChange: handleFilterValuesChange,
+      onSearch: handleApply,
+      onReset: handleReset,
+    })} />
   );
 }

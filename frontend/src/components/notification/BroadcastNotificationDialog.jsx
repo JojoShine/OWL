@@ -1,15 +1,8 @@
-
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import React, { useState } from 'react';
 import { Send, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -109,128 +102,127 @@ export default function BroadcastNotificationDialog({ open, onOpenChange, onSucc
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[500px]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Radio className="h-5 w-5" />
-            广播通知
-          </DialogTitle>
-          <DialogDescription>
-            向所有活跃用户发送系统通知
-          </DialogDescription>
-        </DialogHeader>
-
-        <Alert>
-          <Radio className="h-4 w-4" />
-          <AlertDescription>
-            此通知将发送给所有活跃用户，请谨慎使用
-          </AlertDescription>
-        </Alert>
-
-        <div className="space-y-4">
-          {/* 通知类型 */}
-          <div className="space-y-2">
-            <Label htmlFor="type">
-              通知类型 <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              value={formData.type}
-              onValueChange={(value) => handleChange('type', value)}
-            >
-              <SelectTrigger id="type" className={errors.type ? 'border-red-500' : ''}>
-                <SelectValue placeholder="选择通知类型" />
-              </SelectTrigger>
-              <SelectContent>
-                {notificationTypes.map((type) => (
-                  <SelectItem key={type.value} value={type.value}>
-                    <span className={type.color}>{type.label}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.type && (
-              <p className="text-sm text-destructive">{errors.type}</p>
-            )}
-          </div>
-
-          {/* 通知标题 */}
-          <div className="space-y-2">
-            <Label htmlFor="title">
-              通知标题 <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="title"
-              value={formData.title}
-              onChange={(e) => handleChange('title', e.target.value)}
-              placeholder="请输入通知标题"
-              maxLength={255}
-              className={errors.title ? 'border-red-500' : ''}
-            />
-            {errors.title && (
-              <p className="text-sm text-destructive">{errors.title}</p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              {formData.title.length}/255
-            </p>
-          </div>
-
-          {/* 通知内容 */}
-          <div className="space-y-2">
-            <Label htmlFor="content">
-              通知内容 <span className="text-destructive">*</span>
-            </Label>
-            <Textarea
-              id="content"
-              value={formData.content}
-              onChange={(e) => handleChange('content', e.target.value)}
-              placeholder="请输入通知内容"
-              rows={4}
-              className={errors.content ? 'border-red-500' : ''}
-            />
-            {errors.content && (
-              <p className="text-sm text-destructive">{errors.content}</p>
-            )}
-          </div>
-
-          {/* 跳转链接（可选） */}
-          <div className="space-y-2">
-            <Label htmlFor="link">跳转链接（可选）</Label>
-            <Input
-              id="link"
-              value={formData.link}
-              onChange={(e) => handleChange('link', e.target.value)}
-              placeholder="例如：/dashboard"
-            />
-            <p className="text-xs text-muted-foreground">
-              用户点击通知后跳转的页面路径
-            </p>
-          </div>
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={() => handleOpenChange(false)}
+      title={<span className="flex items-center gap-2">
+        <Radio className="h-5 w-5" />
+        广播通知
+          </span>}
+      width={500}
+      centered
+      destroyOnHidden
+      styles={{ body: { maxHeight: 'calc(90vh - 112px)', overflowY: 'auto' } }}
+      footer={<>
+        <Button
+          variant="outline"
+          onClick={() => handleOpenChange(false)}
+          disabled={isSubmitting}
+        >
+          取消
+        </Button>
+        <Button onClick={handleSubmit} disabled={isSubmitting}>
+          {isSubmitting ? (
+            <>
+              <span className="animate-spin mr-2">⏳</span>
+              发送中...
+            </>
+          ) : (
+            <>
+              <Send className="h-4 w-4 mr-2" />
+              广播通知
+            </>
+          )}
+        </Button>
+      </>}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">向所有活跃用户发送系统通知</p>
+      <Alert>
+        <Radio className="h-4 w-4" />
+        <AlertDescription>
+          此通知将发送给所有活跃用户，请谨慎使用
+        </AlertDescription>
+      </Alert>
+      <div className="space-y-4">
+        {/* 通知类型 */}
+        <div className="space-y-2">
+          <Label htmlFor="type">
+            通知类型 <span className="text-destructive">*</span>
+          </Label>
+          <Select
+            value={formData.type}
+            onValueChange={(value) => handleChange('type', value)}
+          >
+            <SelectTrigger id="type" className={errors.type ? 'border-red-500' : ''}>
+              <SelectValue placeholder="选择通知类型" />
+            </SelectTrigger>
+            <SelectContent>
+              {notificationTypes.map((type) => (
+                <SelectItem key={type.value} value={type.value}>
+                  <span className={type.color}>{type.label}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {errors.type && (
+            <p className="text-sm text-destructive">{errors.type}</p>
+          )}
         </div>
 
-        <DialogFooter className="border-t pt-4">
-          <Button
-            variant="outline"
-            onClick={() => handleOpenChange(false)}
-            disabled={isSubmitting}
-          >
-            取消
-          </Button>
-          <Button onClick={handleSubmit} disabled={isSubmitting}>
-            {isSubmitting ? (
-              <>
-                <span className="animate-spin mr-2">⏳</span>
-                发送中...
-              </>
-            ) : (
-              <>
-                <Send className="h-4 w-4 mr-2" />
-                广播通知
-              </>
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        {/* 通知标题 */}
+        <div className="space-y-2">
+          <Label htmlFor="title">
+            通知标题 <span className="text-destructive">*</span>
+          </Label>
+          <Input
+            id="title"
+            value={formData.title}
+            onChange={(e) => handleChange('title', e.target.value)}
+            placeholder="请输入通知标题"
+            maxLength={255}
+            className={errors.title ? 'border-red-500' : ''}
+          />
+          {errors.title && (
+            <p className="text-sm text-destructive">{errors.title}</p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {formData.title.length}/255
+          </p>
+        </div>
+
+        {/* 通知内容 */}
+        <div className="space-y-2">
+          <Label htmlFor="content">
+            通知内容 <span className="text-destructive">*</span>
+          </Label>
+          <Textarea
+            id="content"
+            value={formData.content}
+            onChange={(e) => handleChange('content', e.target.value)}
+            placeholder="请输入通知内容"
+            rows={4}
+            className={errors.content ? 'border-red-500' : ''}
+          />
+          {errors.content && (
+            <p className="text-sm text-destructive">{errors.content}</p>
+          )}
+        </div>
+
+        {/* 跳转链接（可选） */}
+        <div className="space-y-2">
+          <Label htmlFor="link">跳转链接（可选）</Label>
+          <Input
+            id="link"
+            value={formData.link}
+            onChange={(e) => handleChange('link', e.target.value)}
+            placeholder="例如：/dashboard"
+          />
+          <p className="text-xs text-muted-foreground">
+            用户点击通知后跳转的页面路径
+          </p>
+        </div>
+      </div>
+    </Modal>
   );
 }

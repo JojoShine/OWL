@@ -1,50 +1,28 @@
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext } from 'react';
 import { sensitiveFieldApi } from '@/lib/api';
+import { useStartupData } from '@/lib/hooks/use-startup-data';
 
 const SensitiveFieldContext = createContext();
 
+async function fetchSensitiveFields() {
+  const fields = [];
+  let page = 1;
+  let totalPages = 1;
+
+  // 后端限制每页最多 100 条。
+  do {
+    const { data } = await sensitiveFieldApi.getSensitiveFields({ is_active: 'true', limit: 100, page });
+    fields.push(...(data?.data || data?.items || []));
+    totalPages = data?.pagination?.totalPages ?? 1;
+    page++;
+  } while (page <= totalPages);
+
+  return fields;
+}
+
 export function SensitiveFieldProvider({ children }) {
-  // 敏感字段配置列表 [{ table_name, field_name, mask_type, ... }, ...]
-  const [sensitiveFields, setSensitiveFields] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // 初始加载配置
-  useEffect(() => {
-    loadSensitiveFields();
-  }, []);
-
-  const loadSensitiveFields = async () => {
-    try {
-      setIsLoading(true);
-
-      // 分页获取所有敏感字段（后端限制每页最多100条）
-      let allFields = [];
-      let page = 1;
-      let hasMore = true;
-
-      while (hasMore) {
-        const response = await sensitiveFieldApi.getSensitiveFields({
-          is_active: 'true',
-          limit: 100,
-          page: page
-        });
-
-        const fields = response.data?.data || response.data?.items || [];
-        allFields = allFields.concat(fields);
-
-        const pagination = response.data?.pagination;
-        hasMore = pagination && page < pagination.totalPages;
-        page++;
-      }
-
-      setSensitiveFields(allFields);
-    } catch (error) {
-      console.error('加载敏感字段配置失败:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const { data: sensitiveFields, isLoading, refresh: loadSensitiveFields } = useStartupData('sensitive-fields', fetchSensitiveFields, []);
 
   /**
    * 检查字段是否是敏感字段

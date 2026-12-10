@@ -1,13 +1,15 @@
+import { ProTable } from '@ant-design/pro-components/table';
+import { Button as AntButton, Modal, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Edit, Trash2, Play } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { DataTable } from '@/components/common/DataTable';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { useProTableProps } from '@/components/common/native-table';
 import { toast } from '@/components/ui/toast';
 import { emailTaskApi, emailTemplateApi } from '@/lib/api';
 import { formatDistanceToNow } from 'date-fns';
@@ -26,9 +28,9 @@ const frequencyMap = {
 };
 
 const statusMap = {
-  pending: { label: '待执行', variant: 'secondary' },
-  success: { label: '成功', variant: 'default' },
-  failed: { label: '失败', variant: 'destructive' },
+  pending: { label: '待执行', color: 'default' },
+  success: { label: '成功', color: 'success' },
+  failed: { label: '失败', color: 'error' },
 };
 
 export default function EmailManagementPage() {
@@ -271,9 +273,9 @@ export default function EmailManagementPage() {
       key: 'last_status',
       label: '执行状态',
       render: (value) => (
-        <Badge variant={statusMap[value]?.variant || 'secondary'}>
+        <Tag variant="outlined" color={statusMap[value]?.color || 'default'}>
           {statusMap[value]?.label || '未知'}
-        </Badge>
+        </Tag>
       ),
     },
     {
@@ -295,9 +297,9 @@ export default function EmailManagementPage() {
       key: 'enabled',
       label: '状态',
       render: (value) => (
-        <Badge variant={value ? 'default' : 'outline'}>
+        <Tag variant="outlined" color={value ? 'success' : 'default'}>
           {value ? '启用' : '禁用'}
-        </Badge>
+        </Tag>
       ),
     },
   ];
@@ -354,6 +356,39 @@ export default function EmailManagementPage() {
     },
   ];
 
+  const taskTableProps = useProTableProps({
+    onRefresh: fetchTasks,
+    columns: taskColumns,
+    data: tasks,
+    loading: isLoadingTasks,
+    pagination: taskPagination,
+    onPageChange: handleTaskPageChange,
+    onPageSizeChange: handleTaskPageSizeChange,
+    actions: (task) => (
+      <>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleExecuteTask(task)}>立即执行</AntButton>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleEditTask(task)}>编辑</AntButton>
+        <AntButton type="link" danger size="small" autoInsertSpace={false} onClick={() => handleDeleteTask(task)}>删除</AntButton>
+      </>
+    ),
+  });
+
+  const templateTableProps = useProTableProps({
+    onRefresh: fetchTemplates,
+    columns: templateColumns,
+    data: templates,
+    loading: isLoadingTemplates,
+    pagination: templatePagination,
+    onPageChange: handleTemplatePageChange,
+    onPageSizeChange: handleTemplatePageSizeChange,
+    actions: (template) => (
+      <>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleEditTemplate(template)}>编辑</AntButton>
+        <AntButton type="link" danger size="small" autoInsertSpace={false} onClick={() => handleDeleteTemplate(template)}>删除</AntButton>
+      </>
+    ),
+  });
+
   return (
     <PageShell>
       <PageHeader
@@ -382,91 +417,29 @@ export default function EmailManagementPage() {
               ) : null}
             </div>
             {activeView === 'tasks' ? (
-              <SearchFilter
-                variant="toolbar"
-                fields={taskSearchFields}
-                values={taskSearchValues}
-                onChange={setTaskSearchValues}
-                onSearch={handleTaskSearch}
-                onReset={handleTaskReset}
-              />
+              <BetaSchemaForm {...queryFormProps({
+                fields: taskSearchFields,
+                values: taskSearchValues,
+                onChange: setTaskSearchValues,
+                onSearch: handleTaskSearch,
+                onReset: handleTaskReset,
+              })} />
             ) : (
-              <SearchFilter
-                variant="toolbar"
-                fields={templateSearchFields}
-                values={templateSearchValues}
-                onChange={setTemplateSearchValues}
-                onSearch={handleTemplateSearch}
-                onReset={handleTemplateReset}
-              />
+              <BetaSchemaForm {...queryFormProps({
+                fields: templateSearchFields,
+                values: templateSearchValues,
+                onChange: setTemplateSearchValues,
+                onSearch: handleTemplateSearch,
+                onReset: handleTemplateReset,
+              })} />
             )}
           </Tabs>
         </PageToolbar>
         <PageSurface className="p-0">
         {activeView === 'tasks' ? (
-          <DataTable
-            variant="workspace"
-            columns={taskColumns}
-            data={tasks}
-            loading={isLoadingTasks}
-            pagination={taskPagination}
-            onPageChange={handleTaskPageChange}
-            onPageSizeChange={handleTaskPageSizeChange}
-            actions={(task) => (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleExecuteTask(task)}
-                  title="立即执行"
-                >
-                  <Play className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleEditTask(task)}
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDeleteTask(task)}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </>
-            )}
-          />
+          <ProTable {...taskTableProps} />
         ) : (
-          <DataTable
-            variant="workspace"
-            columns={templateColumns}
-            data={templates}
-            loading={isLoadingTemplates}
-            pagination={templatePagination}
-            onPageChange={handleTemplatePageChange}
-            onPageSizeChange={handleTemplatePageSizeChange}
-            actions={(template) => (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleEditTemplate(template)}
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDeleteTemplate(template)}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </>
-            )}
-          />
+          <ProTable {...templateTableProps} />
         )}
         </PageSurface>
       </PageWorkspace>
@@ -488,36 +461,42 @@ export default function EmailManagementPage() {
       />
 
       {/* 删除任务确认 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={confirmTaskDeleteOpen}
-        onOpenChange={setConfirmTaskDeleteOpen}
-        onConfirm={handleConfirmTaskDelete}
         title="确认删除"
-        description={
-          taskToDelete
-            ? `确定要删除邮件任务 "${taskToDelete.name}" 吗？此操作无法撤销。`
-            : ''
-        }
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setConfirmTaskDeleteOpen(false)}
+        onOk={() => { handleConfirmTaskDelete(); setConfirmTaskDeleteOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{taskToDelete
+            ? `确定要删除邮件任务 "${taskToDelete.name}" 吗？此操作无法撤销。`
+            : ''}</p>
+      </Modal>
 
       {/* 删除模板确认 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={confirmTemplateDeleteOpen}
-        onOpenChange={setConfirmTemplateDeleteOpen}
-        onConfirm={handleConfirmTemplateDelete}
         title="确认删除"
-        description={
-          templateToDelete
-            ? `确定要删除邮件模板 "${templateToDelete.name}" 吗？此操作无法撤销。`
-            : ''
-        }
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setConfirmTemplateDeleteOpen(false)}
+        onOk={() => { handleConfirmTemplateDelete(); setConfirmTemplateDeleteOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{templateToDelete
+            ? `确定要删除邮件模板 "${templateToDelete.name}" 吗？此操作无法撤销。`
+            : ''}</p>
+      </Modal>
     </PageShell>
   );
 }

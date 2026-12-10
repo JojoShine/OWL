@@ -1,14 +1,15 @@
-
-import { Badge } from '@/components/ui/badge';
+import { Button as AntButton, Tag } from 'antd';
+import { ProTable } from '@ant-design/pro-components/table';
 import { Button } from '@/components/ui/button';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { DataTable } from '@/components/common/DataTable';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { useProTableProps } from '@/components/common/native-table';
 import {
   PageSurface,
   PageToolbar,
   PageWorkspace,
 } from '@/components/layout/page-shell';
-import { PlusCircleIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { PlusIcon, RefreshCwIcon } from 'lucide-react';
 
 const searchFields = [
   {
@@ -54,8 +55,8 @@ export default function TablesSection({
       label: '状态',
       render: (value) => (
         value
-          ? <Badge variant="secondary">已生成</Badge>
-          : <Badge variant="outline">未生成</Badge>
+          ? <Tag variant="outlined" color="success">已生成</Tag>
+          : <Tag variant="outlined">未生成</Tag>
       ),
     },
   ];
@@ -63,37 +64,34 @@ export default function TablesSection({
   const renderActions = (table) => (
     <>
       {!table.tableName.startsWith('owl_') && !table.auditFieldsComplete && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onCheckAudit(table.tableName)}
-          disabled={loading}
-        >
-          <PlusCircleIcon className="h-4 w-4" />
-          补全审计字段
-        </Button>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => onCheckAudit(table.tableName)} disabled={loading}>补全审计字段</AntButton>
       )}
-      <Button
-        size="sm"
-        onClick={() => onInitialize(table.tableName)}
-        disabled={table.isGenerated || loading}
-      >
-        初始化配置
-      </Button>
+      <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => onInitialize(table.tableName)} disabled={table.isGenerated || loading}>初始化配置</AntButton>
     </>
   );
+
+  const tableProps = useProTableProps({
+    onRefresh,
+    columns,
+    data: tables,
+    loading,
+    pagination,
+    onPageChange,
+    onPageSizeChange,
+    rowKey: "tableName",
+    actions: renderActions,
+  });
 
   return (
     <PageWorkspace>
       <PageToolbar>
-        <SearchFilter
-          variant="toolbar"
-          fields={searchFields}
-          values={searchValues}
-          onChange={onSearchValuesChange}
-          onSearch={onSearch}
-          onReset={onReset}
-          rightActions={(
+        <BetaSchemaForm {...queryFormProps({
+          fields: searchFields,
+          values: searchValues,
+          onChange: onSearchValuesChange,
+          onSearch: onSearch,
+          onReset: onReset,
+          rightActions: (
             <div className="flex gap-2">
               <Button className="h-10" onClick={onRefresh} variant="outline">
                 <RefreshCwIcon className="h-4 w-4" />
@@ -104,22 +102,11 @@ export default function TablesSection({
                 新建业务表
               </Button>
             </div>
-          )}
-        />
+          ),
+        })} />
       </PageToolbar>
       <PageSurface className="p-0">
-        <DataTable
-          variant="workspace"
-          density="compact"
-          columns={columns}
-          data={tables}
-          loading={loading}
-          pagination={pagination}
-          onPageChange={onPageChange}
-          onPageSizeChange={onPageSizeChange}
-          rowKey="tableName"
-          actions={renderActions}
-        />
+        <ProTable {...tableProps} />
       </PageSurface>
     </PageWorkspace>
   );

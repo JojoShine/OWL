@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import { AxiosError } from 'axios';
@@ -14,7 +14,6 @@ let requests;
 beforeEach(() => {
   requests = [];
   localStorage.setItem(getStorageKey('token'), 'test-session-token');
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403 })));
 });
@@ -50,6 +49,10 @@ it('deletes through the API layer using the configured API base and session toke
   mount();
   const interaction = userEvent.setup();
   await interaction.click(await screen.findByTitle('删除权限'));
+  const confirmation = screen.getByText('确定要删除此权限吗？').closest('[role="dialog"]');
+  expect(confirmation).toHaveAccessibleDescription('确定要删除此权限吗？');
+  expect(requests.some(request => request.method === 'delete')).toBe(false);
+  await interaction.click(within(confirmation).getByRole('button', { name: /删\s*除/ }));
   expect(await screen.findByText('权限删除成功')).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByTitle('删除权限')).not.toBeInTheDocument());
   const deletion = requests.find(request => request.method === 'delete');
@@ -62,6 +65,9 @@ it('keeps the permission and shows only the failure when deletion is denied', as
   mount({ denied: true });
   const interaction = userEvent.setup();
   await interaction.click(await screen.findByTitle('删除权限'));
+  const confirmation = screen.getByText('确定要删除此权限吗？').closest('[role="dialog"]');
+  expect(requests.some(request => request.method === 'delete')).toBe(false);
+  await interaction.click(within(confirmation).getByRole('button', { name: /删\s*除/ }));
   expect(await screen.findAllByText('您没有权限删除此权限')).toHaveLength(1);
   expect(screen.getByTitle('删除权限')).toBeInTheDocument();
   expect(screen.queryByText('权限删除成功')).not.toBeInTheDocument();

@@ -1,13 +1,6 @@
-
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -146,127 +139,129 @@ export default function EmailTaskDialog({ open, onOpenChange, task, onSave }) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{task ? '编辑邮件任务' : '新建邮件任务'}</DialogTitle>
-          <DialogDescription>
-            {task ? '修改邮件发送任务的配置' : '创建一个新的定时邮件发送任务'}
-          </DialogDescription>
-        </DialogHeader>
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      title={task ? '编辑邮件任务' : '新建邮件任务'}
+      width={512}
+      centered
+      destroyOnHidden
+      styles={{ body: { maxHeight: 'calc(90vh - 112px)', overflowY: 'auto' } }}
+      footer={null}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">{task ? '修改邮件发送任务的配置' : '创建一个新的定时邮件发送任务'}</p>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* 任务名称 */}
+        <div className="space-y-2">
+          <Label htmlFor="name">
+            任务名称 <span className="text-destructive">*</span>
+          </Label>
+          <Input
+            id="name"
+            name="name"
+            placeholder="例如：每日报告邮件"
+            value={formData.name}
+            onChange={handleChange}
+            required
+          />
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* 任务名称 */}
-          <div className="space-y-2">
-            <Label htmlFor="name">
-              任务名称 <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="name"
-              name="name"
-              placeholder="例如：每日报告邮件"
-              value={formData.name}
-              onChange={handleChange}
-              required
-            />
-          </div>
+        {/* 任务描述 */}
+        <div className="space-y-2">
+          <Label htmlFor="description">任务描述</Label>
+          <Input
+            id="description"
+            name="description"
+            placeholder="输入任务的描述信息（可选）"
+            value={formData.description}
+            onChange={handleChange}
+          />
+        </div>
 
-          {/* 任务描述 */}
-          <div className="space-y-2">
-            <Label htmlFor="description">任务描述</Label>
-            <Input
-              id="description"
-              name="description"
-              placeholder="输入任务的描述信息（可选）"
-              value={formData.description}
-              onChange={handleChange}
-            />
-          </div>
-
-          {/* 邮件模板 */}
-          <div className="space-y-2">
-            <Label htmlFor="template">
-              邮件模板 <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              value={formData.template_id}
-              onValueChange={(value) => handleSelectChange('template_id', value)}
-            >
-              <SelectTrigger id="template">
-                <SelectValue placeholder="选择邮件模板" />
-              </SelectTrigger>
-              <SelectContent>
-                {isLoadingTemplates ? (
-                  <Loading size="sm" text="正在加载模板..." className="px-3 py-2" />
-                ) : templates.length === 0 ? (
-                  <EmptyState title="暂无可用模板" compact className="px-3" />
-                ) : (
-                  templates.map(template => (
-                    <SelectItem key={template.id} value={template.id}>
-                      {template.name}
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* 收件人邮箱 */}
-          <div className="space-y-2">
-            <Label htmlFor="recipients">
-              收件人邮箱 <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="recipients"
-              name="recipients"
-              placeholder="多个邮箱用逗号分隔，例如：user1@example.com, user2@example.com"
-              value={formData.recipients}
-              onChange={handleChange}
-              required
-            />
-            <p className="text-xs text-muted-foreground">
-              支持多个收件人，使用逗号分隔
-            </p>
-          </div>
-
-          {/* 发送频率 */}
-          <div className="space-y-2">
-            <Label htmlFor="frequency">
-              发送频率 <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              value={formData.frequency}
-              onValueChange={(value) => handleSelectChange('frequency', value)}
-            >
-              <SelectTrigger id="frequency">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {frequencyOptions.map(option => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
+        {/* 邮件模板 */}
+        <div className="space-y-2">
+          <Label htmlFor="template">
+            邮件模板 <span className="text-destructive">*</span>
+          </Label>
+          <Select
+            value={formData.template_id}
+            onValueChange={(value) => handleSelectChange('template_id', value)}
+          >
+            <SelectTrigger id="template">
+              <SelectValue placeholder="选择邮件模板" />
+            </SelectTrigger>
+            <SelectContent>
+              {isLoadingTemplates ? (
+                <Loading size="sm" text="正在加载模板..." className="px-3 py-2" />
+              ) : templates.length === 0 ? (
+                <EmptyState title="暂无可用模板" compact className="px-3" />
+              ) : (
+                templates.map(template => (
+                  <SelectItem key={template.id} value={template.id}>
+                    {template.name}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+                ))
+              )}
+            </SelectContent>
+          </Select>
+        </div>
 
-          {/* 按钮组 */}
-          <DialogFooter className="border-t pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={isSaving}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={isSaving}>
-              {isSaving ? '保存中...' : '保存'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        {/* 收件人邮箱 */}
+        <div className="space-y-2">
+          <Label htmlFor="recipients">
+            收件人邮箱 <span className="text-destructive">*</span>
+          </Label>
+          <Input
+            id="recipients"
+            name="recipients"
+            placeholder="多个邮箱用逗号分隔，例如：user1@example.com, user2@example.com"
+            value={formData.recipients}
+            onChange={handleChange}
+            required
+          />
+          <p className="text-xs text-muted-foreground">
+            支持多个收件人，使用逗号分隔
+          </p>
+        </div>
+
+        {/* 发送频率 */}
+        <div className="space-y-2">
+          <Label htmlFor="frequency">
+            发送频率 <span className="text-destructive">*</span>
+          </Label>
+          <Select
+            value={formData.frequency}
+            onValueChange={(value) => handleSelectChange('frequency', value)}
+          >
+            <SelectTrigger id="frequency">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {frequencyOptions.map(option => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* 按钮组 */}
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={isSaving}
+          >
+            取消
+          </Button>
+          <Button type="submit" disabled={isSaving}>
+            {isSaving ? '保存中...' : '保存'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

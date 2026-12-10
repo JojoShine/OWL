@@ -1,5 +1,6 @@
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useMonitorPolling } from '@/lib/hooks/use-monitor-polling';
 import {
   CpuIcon,
   HardDriveIcon,
@@ -64,15 +65,13 @@ export default function MonitorPage() {
     } catch (error) {
       console.error('Failed to load metrics:', error);
       toast.requestError(error, '加载监控数据失败');
+      throw error;
     } finally {
       setLoading(false);
     }
   };
 
-  // 初始化加载
-  useEffect(() => {
-    loadMetrics();
-  }, []);
+  const refreshMetrics = useMonitorPolling(loadMetrics);
 
   const databaseConnection = metrics?.database?.connection;
   const databaseAddress = databaseConnection?.host
@@ -92,8 +91,8 @@ export default function MonitorPage() {
     <PageShell className="[&_.text-2xl]:tabular-data [&_.text-sm.font-medium]:tabular-data">
       <PageHeader
         title="系统监控"
-        description="集中查看系统资源、应用、数据库与缓存运行状态。"
-        actions={<Button onClick={loadMetrics} variant="outline" disabled={loading}>
+        description="实时监控已启用，每 15 秒刷新；后台暂停，失败后自动延长间隔。"
+        actions={<Button onClick={refreshMetrics} variant="outline" disabled={loading}>
           <RefreshCwIcon className={loading ? 'animate-spin' : ''} />
           刷新数据
         </Button>}
@@ -133,8 +132,8 @@ export default function MonitorPage() {
                   <Area
                     type="monotone"
                     dataKey="value"
-                    stroke="var(--chart-1)"
-                    fill="var(--chart-1)"
+                    stroke="var(--foreground)"
+                    fill="var(--foreground)"
                     fillOpacity={0.2}
                     name="CPU %"
                   />
@@ -174,8 +173,8 @@ export default function MonitorPage() {
                   <Area
                     type="monotone"
                     dataKey="value"
-                    stroke="var(--chart-2)"
-                    fill="var(--chart-2)"
+                    stroke="var(--foreground)"
+                    fill="var(--foreground)"
                     fillOpacity={0.2}
                     name="内存 %"
                   />
@@ -214,7 +213,7 @@ export default function MonitorPage() {
                   <Line
                     type="monotone"
                     dataKey="value"
-                    stroke="var(--chart-1)"
+                    stroke="var(--foreground)"
                     strokeWidth={2}
                     dot={{ r: 3 }}
                     name="响应时间 (ms)"
@@ -254,15 +253,16 @@ export default function MonitorPage() {
                   <Line
                     type="monotone"
                     dataKey="upload"
-                    stroke="var(--chart-4)"
+                    stroke="var(--foreground)"
                     strokeWidth={2}
                     dot={{ r: 3 }}
                     name="上传 (KB/s)"
                   />
                   <Line
                     type="monotone"
+                    strokeDasharray="4 3"
                     dataKey="download"
-                    stroke="var(--chart-2)"
+                    stroke="var(--foreground)"
                     strokeWidth={2}
                     dot={{ r: 3 }}
                     name="下载 (KB/s)"

@@ -1,3 +1,5 @@
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useRef, useCallback } from 'react';
@@ -13,14 +15,6 @@ import { fileApi } from '@/lib/api';
 import { formatFileSize, getFileIcon, validateFileSize } from '@/lib/utils/file';
 import { toast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 const isImage = (file) => file.type.startsWith('image/');
@@ -268,157 +262,154 @@ export default function FileUploadDialog({ open, onClose, folderId, onUploadComp
   if (!open) return null;
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
-      <DialogContent
-        className="max-h-[85vh] max-w-2xl gap-0 overflow-hidden p-0"
-        showCloseButton={!uploading}
-        onEscapeKeyDown={(event) => { if (uploading) event.preventDefault(); }}
-        onPointerDownOutside={(event) => { if (uploading) event.preventDefault(); }}
-      >
-        {/* 头部 */}
-        <DialogHeader className="border-b px-6 py-5 pr-12">
-          <DialogTitle>上传文件</DialogTitle>
-          <DialogDescription>选择一个或多个文件上传到当前目录</DialogDescription>
-        </DialogHeader>
-
-        {/* 内容 */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-6">
-          {/* 拖拽上传区域 */}
-          <div
-            onDragEnter={handleDrag}
-            onDragLeave={handleDrag}
-            onDragOver={handleDrag}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={`
-              border-2 border-dashed rounded-lg p-8 text-center cursor-pointer
-              transition-colors
-              ${dragActive
-                ? 'border-primary bg-primary/10'
-                : 'border-border hover:border-primary/50 hover:bg-accent'
-              }
-            `}
-          >
-            <UploadIcon className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-            <p className="text-lg font-medium text-foreground mb-2">
-              拖拽文件到此处，或点击选择文件
-            </p>
-            <p className="text-sm text-muted-foreground">
-              支持单个或多个文件上传，最大 {formatFileSize(MAX_FILE_SIZE)}
-            </p>
-          </div>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            onChange={handleFileInputChange}
-            className="hidden"
-          />
-
-          {/* 文件列表 */}
-          {files.length > 0 && (
-            <div className="mt-6">
-              <h3 className="text-sm font-semibold text-foreground mb-3">
-                文件列表 ({files.length})
-              </h3>
-
-              <div className="space-y-2">
-                {files.map(fileItem => {
-                  const FileIconComponent = getFileIcon(fileItem.name);
-                  const hasPreview = previewUrls[fileItem.id];
-
-                  return (
-                    <div
-                      key={fileItem.id}
-                      className="flex items-center gap-3 p-3 border border-border rounded-lg bg-card"
-                    >
-                      {/* 文件图标或图片预览 */}
-                      {hasPreview ? (
-                        <div className="w-16 h-16 flex-shrink-0 rounded-md overflow-hidden bg-muted">
-                          {/* 本地 FileReader 预览不能使用 Next Image。 */}
-                          <img
-                            src={previewUrls[fileItem.id]}
-                            alt={fileItem.name}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      ) : (
-                        <FileIconComponent className="w-8 h-8 text-muted-foreground flex-shrink-0" />
-                      )}
-
-                      {/* 文件信息 */}
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground truncate">
-                          {fileItem.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatFileSize(fileItem.size)}
-                        </p>
-
-                        {/* 进度条 */}
-                        {fileItem.status === 'uploading' && (
-                          <div className="mt-2">
-                            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-primary transition-all duration-300"
-                                style={{ width: `${fileItem.progress}%` }}
-                              />
-                            </div>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {fileItem.progress}%
-                            </p>
-                          </div>
-                        )}
-
-                        {/* 错误信息 */}
-                        {fileItem.status === 'error' && (
-                          <p className="text-xs text-destructive mt-1">
-                            {fileItem.error}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* 状态图标 */}
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        {getStatusIcon(fileItem.status)}
-
-                        {/* 删除按钮 */}
-                        {fileItem.status === 'pending' && !uploading && (
-                          <button
-                            onClick={() => handleRemoveFile(fileItem.id)}
-                            className="p-1 hover:bg-accent rounded-lg transition-colors"
-                          >
-                            <TrashIcon className="w-4 h-4 text-muted-foreground" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={handleClose}
+      title="上传文件"
+      width={672}
+      centered
+      destroyOnHidden
+      styles={{ body: { maxHeight: 'calc(85vh - 112px)', overflowY: 'auto' } }}
+      closable={!uploading}
+      keyboard={!uploading}
+      mask={{ closable: !uploading }}
+      footer={<>
+        <Button
+          variant="outline"
+          onClick={handleClose}
+          disabled={uploading}
+        >
+          取消
+        </Button>
+        <Button
+          onClick={handleUpload}
+          disabled={uploading || files.filter(f => f.status === 'pending').length === 0}
+        >
+          {uploading && <Loader2Icon className="w-4 h-4 animate-spin" />}
+          {uploading ? '上传中...' : '开始上传'}
+        </Button>
+      </>}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">选择一个或多个文件上传到当前目录</p>
+      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+        {/* 拖拽上传区域 */}
+        <div
+          onDragEnter={handleDrag}
+          onDragLeave={handleDrag}
+          onDragOver={handleDrag}
+          onDrop={handleDrop}
+          onClick={() => fileInputRef.current?.click()}
+          className={`
+            border-2 border-dashed rounded-lg p-8 text-center cursor-pointer
+            transition-colors
+            ${dragActive
+              ? 'border-primary bg-primary/10'
+              : 'border-border hover:border-primary/50 hover:bg-accent'
+            }
+          `}
+        >
+          <UploadIcon className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+          <p className="text-lg font-medium text-foreground mb-2">
+            拖拽文件到此处，或点击选择文件
+          </p>
+          <p className="text-sm text-muted-foreground">
+            支持单个或多个文件上传，最大 {formatFileSize(MAX_FILE_SIZE)}
+          </p>
         </div>
 
-        {/* 底部按钮 */}
-        <DialogFooter className="border-t px-6 py-4">
-          <Button
-            variant="outline"
-            onClick={handleClose}
-            disabled={uploading}
-          >
-            取消
-          </Button>
-          <Button
-            onClick={handleUpload}
-            disabled={uploading || files.filter(f => f.status === 'pending').length === 0}
-          >
-            {uploading && <Loader2Icon className="w-4 h-4 animate-spin" />}
-            {uploading ? '上传中...' : '开始上传'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          onChange={handleFileInputChange}
+          className="hidden"
+        />
+
+        {/* 文件列表 */}
+        {files.length > 0 && (
+          <div className="mt-6">
+            <h3 className="text-sm font-semibold text-foreground mb-3">
+              文件列表 ({files.length})
+            </h3>
+
+            <div className="space-y-2">
+              {files.map(fileItem => {
+                const FileIconComponent = getFileIcon(fileItem.name);
+                const hasPreview = previewUrls[fileItem.id];
+
+                return (
+                  <div
+                    key={fileItem.id}
+                    className="flex items-center gap-3 p-3 border border-border rounded-lg bg-card"
+                  >
+                    {/* 文件图标或图片预览 */}
+                    {hasPreview ? (
+                      <div className="w-16 h-16 flex-shrink-0 rounded-md overflow-hidden bg-muted">
+                        {/* 本地 FileReader 预览不能使用 Next Image。 */}
+                        <img
+                          src={previewUrls[fileItem.id]}
+                          alt={fileItem.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <FileIconComponent className="w-8 h-8 text-muted-foreground flex-shrink-0" />
+                    )}
+
+                    {/* 文件信息 */}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground truncate">
+                        {fileItem.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatFileSize(fileItem.size)}
+                      </p>
+
+                      {/* 进度条 */}
+                      {fileItem.status === 'uploading' && (
+                        <div className="mt-2">
+                          <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-primary transition-all duration-300"
+                              style={{ width: `${fileItem.progress}%` }}
+                            />
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {fileItem.progress}%
+                          </p>
+                        </div>
+                      )}
+
+                      {/* 错误信息 */}
+                      {fileItem.status === 'error' && (
+                        <p className="text-xs text-destructive mt-1">
+                          {fileItem.error}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* 状态图标 */}
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {getStatusIcon(fileItem.status)}
+
+                      {/* 删除按钮 */}
+                      {fileItem.status === 'pending' && !uploading && (
+                        <button
+                          onClick={() => handleRemoveFile(fileItem.id)}
+                          className="p-1 hover:bg-accent rounded-lg transition-colors"
+                        >
+                          <TrashIcon className="w-4 h-4 text-muted-foreground" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }

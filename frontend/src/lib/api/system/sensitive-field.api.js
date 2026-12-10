@@ -1,4 +1,5 @@
 import axios from '../../utils/http-client';
+import { invalidateStartupDataAfter } from '@/lib/utils/startup-cache';
 
 export const sensitiveFieldApi = {
   // 获取敏感字段列表
@@ -8,11 +9,11 @@ export const sensitiveFieldApi = {
   getSensitiveField: (id) => axios.get(`/data-security/fields/${id}`),
 
   // 创建敏感字段配置
-  createSensitiveField: (data) => axios.post('/data-security/fields', data),
+  createSensitiveField: (data) => invalidateStartupDataAfter(axios.post('/data-security/fields', data), 'sensitive-fields'),
 
   // 更新敏感字段配置
-  updateSensitiveField: (id, data) => axios.put(`/data-security/fields/${id}`, data),
+  updateSensitiveField: (id, data) => invalidateStartupDataAfter(axios.put(`/data-security/fields/${id}`, data), 'sensitive-fields'),
 
   // 删除敏感字段配置
-  deleteSensitiveField: (id) => axios.delete(`/data-security/fields/${id}`),
+  deleteSensitiveField: (id) => invalidateStartupDataAfter(axios.delete(`/data-security/fields/${id}`), 'sensitive-fields'),
 };

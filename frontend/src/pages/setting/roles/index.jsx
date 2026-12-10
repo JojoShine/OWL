@@ -1,16 +1,19 @@
+import { ProTable } from '@ant-design/pro-components/table';
+import { Button as AntButton, Descriptions, Modal, Space, Switch, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useEffect, useCallback } from 'react';
 import { roleApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Plus, Edit, Trash2 } from 'lucide-react';
-import { Switch } from '@/components/ui/switch';
+import { Plus } from 'lucide-react';
 import RoleFormDialog from '@/components/roles/role-form-dialog';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { DataTable } from '@/components/common/DataTable';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { useProTableProps } from '@/components/common/native-table';
+import { RecordDetailsDialog } from '@/components/common/RecordDetailsDialog';
+import { formatDateTime } from '@/lib/utils/date';
 import { usePermission } from '@/lib/hooks/usePermission';
 import { PageHeader, PageShell, PageSurface, PageToolbar, PageWorkspace } from '@/components/layout/page-shell';
 import { useListQuery } from '@/lib/hooks/use-list-query';
@@ -22,6 +25,7 @@ export default function RolesPage() {
   const { draftFilters: searchValues, setDraftFilters: setSearchValues, appliedFilters, pagination, setPagination, submit: handleSearch, reset: handleReset, setTotal } = useListQuery();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingRole, setEditingRole] = useState(null);
+  const [viewingRoleId, setViewingRoleId] = useState(null);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [roleToDelete, setRoleToDelete] = useState(null);
 
@@ -118,12 +122,36 @@ export default function RolesPage() {
   // 状态徽章颜色
   const getStatusBadge = (status) => {
     const statusMap = {
-      active: { label: '启用', variant: 'default' },
-      inactive: { label: '禁用', variant: 'secondary' },
+      active: { label: '启用', color: 'success' },
+      inactive: { label: '禁用', color: 'default' },
     };
-    const config = statusMap[status] || statusMap.active;
-    return <Badge variant={config.variant}>{config.label}</Badge>;
+    const config = statusMap[status] || statusMap.inactive;
+    return <Tag variant="outlined" color={config.color}>{config.label}</Tag>;
   };
+
+  const renderRoleDetails = (role) => <Descriptions size="small" bordered column={{ xs: 1, sm: 2 }} items={[
+    { key: 'name', label: '角色名称', children: role.name || '-' },
+    { key: 'code', label: '角色代码', children: role.code || '-' },
+    { key: 'status', label: '状态', children: getStatusBadge(role.status) },
+    { key: 'sort', label: '排序', children: role.sort ?? '-' },
+    { key: 'created_at', label: '创建时间', children: formatDateTime(role.createdAt ?? role.created_at) },
+    { key: 'updated_at', label: '更新时间', children: formatDateTime(role.updatedAt ?? role.updated_at) },
+    { key: 'description', label: '描述', span: 'filled', children: role.description || '-' },
+    { key: 'permissions', label: '已分配权限', span: 'filled', children: role.permissions?.length
+      ? <Space wrap size={[8, 4]}>{role.permissions.map((permission) => (
+          <Tag key={permission.id} variant="outlined">
+            {permission.name}{permission.code && <code className="ms-1 text-muted-foreground">{permission.code}</code>}
+          </Tag>
+        ))}</Space>
+      : '未分配权限' },
+    { key: 'menus', label: '已分配菜单', span: 'filled', children: role.menus?.length
+      ? <Space wrap size={[8, 4]}>{role.menus.map((menu) => (
+          <Tag key={menu.id} variant="outlined">
+            {menu.name}{menu.path && <code className="ms-1 text-muted-foreground">{menu.path}</code>}
+          </Tag>
+        ))}</Space>
+      : '未分配菜单' },
+  ]} />;
 
   // 搜索字段配置
   const searchFields = [
@@ -158,11 +186,16 @@ export default function RolesPage() {
       key: 'status',
       label: '状态',
       render: (value, row) => (
-        <Switch
-          checked={value === 'active'}
-          onCheckedChange={() => handleToggleStatus(row)}
-          disabled={!canUpdate('role')}
-        />
+        <Space size="small">
+          <Switch
+            size="small"
+            checked={value === 'active'}
+            onChange={() => handleToggleStatus(row)}
+            disabled={!canUpdate('role')}
+            aria-label={`切换角色 ${row.name} 状态`}
+          />
+          {getStatusBadge(value)}
+        </Space>
       )
     },
     {
@@ -175,6 +208,28 @@ export default function RolesPage() {
       render: (value) => value ? new Date(value).toLocaleDateString('zh-CN') : '-'
     }
   ];
+
+  const tableProps = useProTableProps({
+    onRefresh: fetchRoles,
+    columns,
+    data: roles,
+    loading: isLoading,
+    pagination,
+    onPageChange: handlePageChange,
+    onPageSizeChange: handlePageSizeChange,
+    actions: (role) => (
+      <>
+        <AntButton type="link" size="small" autoInsertSpace={false}
+          onClick={() => setViewingRoleId(role.id)} aria-label={`查看角色 ${role.name}`}>查看</AntButton>
+        {canUpdate('role') &&  (
+          <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleEdit(role)}>编辑</AntButton>
+        )}
+        {canDelete('role') && role.code !== 'super_admin' && (
+          <AntButton type="link" danger size="small" autoInsertSpace={false} onClick={() => handleDelete(role)}>删除</AntButton>
+        )}
+      </>
+    ),
+  });
 
   return (
     <PageShell>
@@ -192,49 +247,27 @@ export default function RolesPage() {
       />
       <PageWorkspace>
         <PageToolbar>
-        <SearchFilter
-          variant="toolbar"
-          fields={searchFields}
-          values={searchValues}
-          onChange={setSearchValues}
-          onSearch={handleSearch}
-          onReset={handleReset}
-        />
+        <BetaSchemaForm {...queryFormProps({
+          fields: searchFields,
+          values: searchValues,
+          onChange: setSearchValues,
+          onSearch: handleSearch,
+          onReset: handleReset,
+        })} />
         </PageToolbar>
         <PageSurface className="p-0">
-        <DataTable
-          variant="workspace"
-          columns={columns}
-          data={roles}
-          loading={isLoading}
-          pagination={pagination}
-          onPageChange={handlePageChange}
-          onPageSizeChange={handlePageSizeChange}
-          actions={(role) => (
-            <>
-              {canUpdate('role') &&  (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleEdit(role)}
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
-              )}
-              {canDelete('role') && role.code !== 'super_admin' && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDelete(role)}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              )}
-            </>
-          )}
-        />
+        <ProTable {...tableProps} />
         </PageSurface>
       </PageWorkspace>
+
+      {viewingRoleId != null && <RecordDetailsDialog
+        key={viewingRoleId}
+        recordId={viewingRoleId}
+        title="角色详情"
+        request={roleApi.getRole}
+        renderDetails={renderRoleDetails}
+        onClose={() => setViewingRoleId(null)}
+      />}
 
       {/* 角色表单弹窗 */}
       <RoleFormDialog
@@ -245,20 +278,23 @@ export default function RolesPage() {
       />
 
       {/* 确认删除对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={confirmDialogOpen}
-        onOpenChange={setConfirmDialogOpen}
-        onConfirm={handleConfirmDelete}
         title="确认删除角色"
-        description={
-          roleToDelete
-            ? `确定要删除角色 "${roleToDelete.name}" 吗？此操作无法撤销。`
-            : ''
-        }
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setConfirmDialogOpen(false)}
+        onOk={() => { handleConfirmDelete(); setConfirmDialogOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{roleToDelete
+            ? `确定要删除角色 "${roleToDelete.name}" 吗？此操作无法撤销。`
+            : ''}</p>
+      </Modal>
     </PageShell>
   );
 }

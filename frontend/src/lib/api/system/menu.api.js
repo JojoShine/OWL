@@ -1,4 +1,5 @@
 import axios from '../../utils/http-client';
+import { invalidateStartupDataAfter } from '@/lib/utils/startup-cache';
 
 export const menuApi = {
   // 获取菜单树
@@ -14,13 +15,13 @@ export const menuApi = {
   getMenu: (id) => axios.get(`/menus/${id}`),
 
   // 创建菜单
-  createMenu: (data) => axios.post('/menus', data),
+  createMenu: (data) => invalidateStartupDataAfter(axios.post('/menus', data), 'menus'),
 
   // 更新菜单
-  updateMenu: (id, data) => axios.put(`/menus/${id}`, data),
+  updateMenu: (id, data) => invalidateStartupDataAfter(axios.put(`/menus/${id}`, data), 'menus'),
 
   // 删除菜单
-  deleteMenu: (id) => axios.delete(`/menus/${id}`),
+  deleteMenu: (id) => invalidateStartupDataAfter(axios.delete(`/menus/${id}`), 'menus'),
 
   // 预览菜单将要生成的权限
   previewPermissions: (data) => axios.post('/menus/preview-permissions', data),

@@ -1,32 +1,30 @@
-
+import { Badge, Button, Tag } from 'antd';
+import { ProTable } from '@ant-design/pro-components/table';
 import React from 'react';
-import { Check, Trash2, ExternalLink } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { DataTable } from '@/components/common/DataTable';
+import { useProTableProps } from '@/components/common/native-table';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 
 // 通知类型配置
 const notificationTypeConfig = {
   info: {
-    variant: 'info',
+    color: 'processing',
     label: '信息',
   },
   system: {
-    variant: 'neutral',
+    color: 'default',
     label: '系统',
   },
   warning: {
-    variant: 'warning',
+    color: 'warning',
     label: '警告',
   },
   error: {
-    variant: 'destructive',
+    color: 'error',
     label: '错误',
   },
   success: {
-    variant: 'success',
+    color: 'success',
     label: '成功',
   },
 };
@@ -36,6 +34,7 @@ export default function NotificationList({
   onMarkAsRead,
   onDelete,
   onNotificationClick,
+  onRefresh,
   isLoading = false,
   pagination,
   onPageChange,
@@ -56,11 +55,11 @@ export default function NotificationList({
         const typeConfig = notificationTypeConfig[value] || notificationTypeConfig.info;
         return (
           <div className="flex items-center gap-2">
-            <Badge variant={typeConfig.variant} className="text-xs">
+            <Tag variant="outlined" color={typeConfig.color}>
               {typeConfig.label}
-            </Badge>
+            </Tag>
             {!notification.is_read && (
-              <span className="h-2 w-2 rounded-full bg-primary" title="未读" />
+              <Badge status="processing" title="未读" />
             )}
           </div>
         );
@@ -71,7 +70,7 @@ export default function NotificationList({
       label: '标题',
       width: '200px',
       render: (value, notification) => (
-        <span className={notification.is_read ? 'text-muted-foreground' : 'font-medium'}>
+        <span className={`[overflow-wrap:anywhere] ${notification.is_read ? 'text-muted-foreground' : 'font-medium'}`}>
           {value}
         </span>
       ),
@@ -79,8 +78,9 @@ export default function NotificationList({
     {
       key: 'content',
       label: '内容',
+      minWidth: 160,
       render: (value) => (
-        <p className="max-w-xl whitespace-normal text-sm text-muted-foreground line-clamp-2">
+        <p className="max-w-xl whitespace-normal text-sm text-muted-foreground line-clamp-2 [overflow-wrap:anywhere]">
           {value}
         </p>
       ),
@@ -98,53 +98,33 @@ export default function NotificationList({
     },
   ];
 
+  const tableProps = useProTableProps({
+    columns,
+    data: notifications,
+    loading: isLoading,
+    onRefresh,
+    emptyText: "暂无通知",
+    pagination,
+    onPageChange,
+    onPageSizeChange,
+    // 旧操作列的本地设置可能保存了禁用勾选状态。
+    actionColumn: { key: 'notification-actions', width: 216, disable: false },
+    actions: (notification) => (
+      <>
+        {notification.link && (
+          <Button type="link" size="small" autoInsertSpace={false} onClick={() => handleNotificationClick(notification)} aria-label={`查看通知 ${notification.title}`}>查看详情</Button>
+        )}
+        {!notification.is_read && onMarkAsRead && (
+          <Button type="link" size="small" autoInsertSpace={false} onClick={() => onMarkAsRead(notification.id)} aria-label={`标记通知 ${notification.title} 为已读`}>标记已读</Button>
+        )}
+        {onDelete && (
+          <Button type="link" danger size="small" autoInsertSpace={false} onClick={() => onDelete(notification.id)} aria-label={`删除通知 ${notification.title}`}>删除</Button>
+        )}
+      </>
+    ),
+  });
+
   return (
-    <DataTable
-      columns={columns}
-      data={notifications}
-      loading={isLoading}
-      emptyText="暂无通知"
-      pagination={pagination}
-      onPageChange={onPageChange}
-      onPageSizeChange={onPageSizeChange}
-      actionsLabel="操作"
-      actions={(notification) => (
-        <>
-          {notification.link && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => handleNotificationClick(notification)}
-              title="查看详情"
-              aria-label={`查看通知 ${notification.title}`}
-            >
-              <ExternalLink className="h-4 w-4" />
-            </Button>
-          )}
-          {!notification.is_read && onMarkAsRead && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onMarkAsRead(notification.id)}
-              title="标记为已读"
-              aria-label={`标记通知 ${notification.title} 为已读`}
-            >
-              <Check className="h-4 w-4" />
-            </Button>
-          )}
-          {onDelete && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onDelete(notification.id)}
-              title="删除"
-              aria-label={`删除通知 ${notification.title}`}
-            >
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
-          )}
-        </>
-      )}
-    />
+    <ProTable {...tableProps} scroll={{ x: '100%' }} />
   );
 }

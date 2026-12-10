@@ -1,3 +1,4 @@
+import { Table } from 'antd';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useCallback, useEffect, useMemo } from 'react';
@@ -485,28 +486,19 @@ export default function ApiBuilderEditPage() {
                           {/* 显示查询结果数据表格 */}
                           {Array.isArray(testResult.sample) && testResult.sample.length > 0 ? (
                             <div className="mt-3 overflow-x-auto" style={{ minHeight: '280px' }}>
-                              <table className="w-full text-sm border-collapse">
-                                <thead>
-                                  <tr className="bg-muted">
-                                    {testResult.columns?.map((col) => (
-                                      <th key={col.name} className="border px-3 py-3 text-left font-semibold text-foreground">
-                                        {col.name}
-                                      </th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {testResult.sample.map((row, idx) => (
-                                    <tr key={idx} className="bg-card hover:bg-muted/60">
-                                      {testResult.columns?.map((col) => (
-                                        <td key={col.name} className="max-w-xs truncate border px-3 py-3 text-foreground">
-                                          {String(row[col.name] ?? '-')}
-                                        </td>
-                                      ))}
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
+                              <Table
+                                size="small"
+                                bordered
+                                pagination={false}
+                                rowKey="index"
+                                dataSource={testResult.sample.map((values, index) => ({ values, index }))}
+                                scroll={{ x: 'max-content' }}
+                                columns={testResult.columns?.map(({ name }) => ({
+                                  key: name,
+                                  title: name,
+                                  render: (_, { values }) => String(values[name] ?? '-'),
+                                }))}
+                              />
                             </div>
                           ) : (
                             <div className="mt-3 min-h-[280px] rounded bg-card p-3">

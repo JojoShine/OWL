@@ -8,7 +8,7 @@ export const departmentApi = {
   getDepartments: (params) => axios.get('/departments', { params }),
 
   // 获取部门详情
-  getDepartment: (id) => axios.get(`/departments/${id}`),
+  getDepartment: (id, config) => axios.get(`/departments/${id}`, config),
 
   // 获取部门成员
   getDepartmentMembers: (id, params) => axios.get(`/departments/${id}/members`, { params }),

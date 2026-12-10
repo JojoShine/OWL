@@ -19,15 +19,16 @@ async getCpuInfo() {
 async getMemoryInfo() {
     try {
       const mem = await si.mem();
-      const used = mem.used / (1024 * 1024 * 1024); // 转换为 GB
-      const total = mem.total / (1024 * 1024 * 1024);
-      const percent = (mem.used / mem.total) * 100;
+      // Linux 的 available 使用 MemAvailable，包含可回收的缓存。
+      const available = Number.isFinite(mem.available) ? mem.available : mem.free;
+      const usedBytes = Math.max(0, mem.total - available);
+      const bytesPerGiB = 1024 ** 3;
 
       return {
-        used: parseFloat(used.toFixed(2)),
-        total: parseFloat(total.toFixed(2)),
-        free: parseFloat((total - used).toFixed(2)),
-        percent: parseFloat(percent.toFixed(2)),
+        used: Number((usedBytes / bytesPerGiB).toFixed(2)),
+        total: Number((mem.total / bytesPerGiB).toFixed(2)),
+        free: Number((mem.free / bytesPerGiB).toFixed(2)),
+        percent: mem.total > 0 ? Number(((usedBytes / mem.total) * 100).toFixed(2)) : 0,
       };
     } catch (error) {
       console.error('获取内存信息失败:', error);

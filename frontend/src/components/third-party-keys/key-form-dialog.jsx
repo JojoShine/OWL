@@ -1,16 +1,10 @@
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -108,115 +102,117 @@ export default function KeyFormDialog({ open, onOpenChange, editingKey, onSucces
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-[500px]">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? '编辑API密钥' : '创建API密钥'}</DialogTitle>
-          <DialogDescription>
-            {isEdit ? '修改API密钥信息' : '填写新API密钥的基本信息'}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* 客户端名称 */}
-          <div className="space-y-2">
-            <Label htmlFor="client_name">
-              客户端名称 <span className="text-destructive">*</span>
-            </Label>
-            <Controller name={'client_name'} control={control} render={({ field: controlledField }) => (
-              <Input
-                id="client_name"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="请输入客户端名称，如：食堂系统、用户同步"
-              />
-            )} />
-            {errors.client_name && (
-              <p className="text-sm text-red-500">{errors.client_name.message}</p>
-            )}
-          </div>
-
-          {/* 描述 */}
-          <div className="space-y-2">
-            <Label htmlFor="description">描述</Label>
-            <Controller name={'description'} control={control} render={({ field: controlledField }) => (
-              <Input
-                id="description"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="请输入密钥描述"
-              />
-            )} />
-            {errors.description && (
-              <p className="text-sm text-red-500">{errors.description.message}</p>
-            )}
-          </div>
-
-          {/* 过期时间 */}
-          <div className="space-y-2">
-            <Label htmlFor="expires_at">过期时间</Label>
-            <DatePicker
-              value={watch('expires_at')}
-              onChange={(e) => setValue('expires_at', e.target.value)}
-              placeholder="选择过期时间（可选）"
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      title={isEdit ? '编辑API密钥' : '创建API密钥'}
+      width={500}
+      centered
+      destroyOnHidden
+      styles={{ body: { maxHeight: 'calc(85vh - 112px)', overflowY: 'auto' } }}
+      footer={null}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">{isEdit ? '修改API密钥信息' : '填写新API密钥的基本信息'}</p>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {/* 客户端名称 */}
+        <div className="space-y-2">
+          <Label htmlFor="client_name">
+            客户端名称 <span className="text-destructive">*</span>
+          </Label>
+          <Controller name={'client_name'} control={control} render={({ field: controlledField }) => (
+            <Input
+              id="client_name"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="请输入客户端名称，如：食堂系统、用户同步"
             />
-            {errors.expires_at && (
-              <p className="text-sm text-red-500">{errors.expires_at.message}</p>
-            )}
-          </div>
+          )} />
+          {errors.client_name && (
+            <p className="text-sm text-red-500">{errors.client_name.message}</p>
+          )}
+        </div>
 
-          <div className="space-y-2">
-            <Label>权限范围<span className="ml-1 text-destructive">*</span></Label>
-            <div className="space-y-1 rounded-lg border p-2">
-              {scopeOptions.map((scope) => {
-                const selected = watch('scopes').includes(scope.value);
-                return (
-                  <label key={scope.value} className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 hover:bg-muted/60">
-                    <Checkbox
-                      checked={selected}
-                      onCheckedChange={() => setValue(
-                        'scopes',
-                        selected
-                          ? watch('scopes').filter((value) => value !== scope.value)
-                          : [...watch('scopes'), scope.value],
-                        { shouldValidate: true }
-                      )}
-                    />
-                    <span className="text-sm">{scope.label}</span>
-                  </label>
-                );
-              })}
-            </div>
-            {errors.scopes && <p className="text-sm text-destructive">{errors.scopes.message}</p>}
-          </div>
+        {/* 描述 */}
+        <div className="space-y-2">
+          <Label htmlFor="description">描述</Label>
+          <Controller name={'description'} control={control} render={({ field: controlledField }) => (
+            <Input
+              id="description"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="请输入密钥描述"
+            />
+          )} />
+          {errors.description && (
+            <p className="text-sm text-red-500">{errors.description.message}</p>
+          )}
+        </div>
 
-          {/* 备注 */}
-          <div className="space-y-2">
-            <Label htmlFor="remark">备注</Label>
-            <Controller name={'remark'} control={control} render={({ field: controlledField }) => (
-              <Input
-                id="remark"
-                {...controlledField} value={controlledField.value ?? ""}
-                placeholder="请输入备注信息"
-              />
-            )} />
-            {errors.remark && (
-              <p className="text-sm text-red-500">{errors.remark.message}</p>
-            )}
-          </div>
+        {/* 过期时间 */}
+        <div className="space-y-2">
+          <Label htmlFor="expires_at">过期时间</Label>
+          <DatePicker
+            value={watch('expires_at')}
+            onChange={(e) => setValue('expires_at', e.target.value)}
+            placeholder="选择过期时间（可选）"
+          />
+          {errors.expires_at && (
+            <p className="text-sm text-red-500">{errors.expires_at.message}</p>
+          )}
+        </div>
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? '保存中...' : '保存'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <div className="space-y-2">
+          <Label>权限范围<span className="ml-1 text-destructive">*</span></Label>
+          <div className="space-y-1 rounded-lg border p-2">
+            {scopeOptions.map((scope) => {
+              const selected = watch('scopes').includes(scope.value);
+              return (
+                <label key={scope.value} className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 hover:bg-muted/60">
+                  <Checkbox
+                    checked={selected}
+                    onCheckedChange={() => setValue(
+                      'scopes',
+                      selected
+                        ? watch('scopes').filter((value) => value !== scope.value)
+                        : [...watch('scopes'), scope.value],
+                      { shouldValidate: true }
+                    )}
+                  />
+                  <span className="text-sm">{scope.label}</span>
+                </label>
+              );
+            })}
+          </div>
+          {errors.scopes && <p className="text-sm text-destructive">{errors.scopes.message}</p>}
+        </div>
+
+        {/* 备注 */}
+        <div className="space-y-2">
+          <Label htmlFor="remark">备注</Label>
+          <Controller name={'remark'} control={control} render={({ field: controlledField }) => (
+            <Input
+              id="remark"
+              {...controlledField} value={controlledField.value ?? ""}
+              placeholder="请输入备注信息"
+            />
+          )} />
+          {errors.remark && (
+            <p className="text-sm text-red-500">{errors.remark.message}</p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 mt-4">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            取消
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? '保存中...' : '保存'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

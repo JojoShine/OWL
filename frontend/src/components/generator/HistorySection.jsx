@@ -1,8 +1,10 @@
-import { Badge } from '@/components/ui/badge';
-import { DataTable } from '@/components/common/DataTable';
+import { ProTable } from '@ant-design/pro-components/table';
+import { Tag } from 'antd';
+import { useProTableProps } from '@/components/common/native-table';
 
 export default function HistorySection({
   history,
+  onRefresh,
   loading,
   pagination,
   onPageChange,
@@ -33,21 +35,24 @@ export default function HistorySection({
       label: '状态',
       cellClassName: 'py-4',
       render: (value) => value ? (
-        <Badge variant="default">成功</Badge>
+        <Tag variant="outlined" color="success">成功</Tag>
       ) : (
-        <Badge variant="destructive">失败</Badge>
+        <Tag variant="outlined" color="error">失败</Tag>
       )
     }
   ];
 
+  const tableProps = useProTableProps({
+    onRefresh,
+    columns,
+    data: history,
+    loading,
+    pagination,
+    onPageChange,
+    onPageSizeChange,
+  });
+
   return (
-    <DataTable
-      columns={columns}
-      data={history}
-      loading={loading}
-      pagination={pagination}
-      onPageChange={onPageChange}
-      onPageSizeChange={onPageSizeChange}
-    />
+    <ProTable {...tableProps} />
   );
 }

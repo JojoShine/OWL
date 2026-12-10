@@ -1,4 +1,5 @@
 
+import { App } from 'antd';
 import { useId, useRef, useState } from 'react';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,7 @@ export default function ImageUploader({
   maxSize = 2,
   height = 'h-48',
 }) {
+  const { message } = App.useApp();
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
   const inputId = useId();
@@ -23,13 +25,13 @@ export default function ImageUploader({
 
     // 验证文件大小
     if (file.size > maxSize * 1024 * 1024) {
-      alert(`文件大小不能超过 ${maxSize}MB`);
+      message.error(`文件大小不能超过 ${maxSize}MB`);
       return;
     }
 
     // 验证文件类型
     if (!file.type.startsWith('image/')) {
-      alert('只能上传图片文件');
+      message.error('只能上传图片文件');
       return;
     }
 

@@ -5,6 +5,7 @@ import { useRouter } from '@/lib/navigation';
 import { toast } from '@/components/ui/toast';
 import { authApi } from '../api';
 import { getStorageKey } from './storage-key';
+import { clearStartupCache } from './startup-cache';
 import { syncUiPreviewAuth } from './ui-preview-auth';
 
 // 创建认证Context
@@ -33,6 +34,7 @@ export const AuthProvider = ({ children }) => {
     } finally {
       localStorage.removeItem(getStorageKey('token'));
       localStorage.removeItem(getStorageKey('user'));
+      clearStartupCache();
       setUser(null);
       router.push('/login');
     }
@@ -127,6 +129,7 @@ export const AuthProvider = ({ children }) => {
       const { token, user: userData } = response.data;
 
       // 保存到localStorage（使用命名空间化的key）
+      clearStartupCache();
       localStorage.setItem(getStorageKey('token'), token);
       localStorage.setItem(getStorageKey('user'), JSON.stringify(userData));
 

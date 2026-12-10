@@ -1,4 +1,5 @@
-
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { useCallback, useState, useEffect } from 'react';
 import { FolderIcon, HomeIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,14 +8,6 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { folderApi } from '@/lib/api';
 import { toast } from '@/components/ui/toast';
 import { Label } from '@/components/ui/label';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 
 /**
  * 移动文件/文件夹对话框组件
@@ -82,88 +75,88 @@ export default function MoveDialog({ open, onClose, item, isFolder, onSuccess })
   if (!open) return null;
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen && !loading) onClose(); }}>
-      <DialogContent className="max-w-md gap-0 p-0" showCloseButton={!loading}>
-        {/* 头部 */}
-        <DialogHeader className="border-b px-6 py-5 pr-12">
-          <DialogTitle>
-            移动{isFolder ? '文件夹' : '文件'}
-          </DialogTitle>
-          <DialogDescription>选择新的文件夹位置</DialogDescription>
-        </DialogHeader>
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={() => { if (!loading) onClose(); }}
+      title={<>移动{isFolder ? '文件夹' : '文件'}</>}
+      width={448}
+      centered
+      destroyOnHidden
+      closable={!loading}
+      footer={null}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">选择新的文件夹位置</p>
+      <form onSubmit={handleSubmit}>
+        <div className="p-6">
+          <Label className="mb-2 block">
+            选择目标位置
+          </Label>
 
-        {/* 内容 */}
-        <form onSubmit={handleSubmit}>
-          <div className="p-6">
-            <Label className="mb-2 block">
-              选择目标位置
-            </Label>
+          {loadingFolders ? (
+            <Loading size="md" variant="pulse" />
+          ) : (
+            <div className="border border-border rounded-lg max-h-64 overflow-y-auto">
+              {/* 根目录选项 */}
+              <button
+                type="button"
+                onClick={() => setSelectedFolderId(null)}
+                className={`
+                  w-full flex items-center gap-2 px-4 py-3 text-sm text-left transition-colors
+                  ${selectedFolderId === null
+                    ? 'bg-primary text-primary-foreground'
+                    : 'hover:bg-accent'
+                  }
+                `}
+              >
+                <HomeIcon className="w-4 h-4 flex-shrink-0" />
+                <span>我的文件（根目录）</span>
+              </button>
 
-            {loadingFolders ? (
-              <Loading size="md" variant="pulse" />
-            ) : (
-              <div className="border border-border rounded-lg max-h-64 overflow-y-auto">
-                {/* 根目录选项 */}
+              {/* 文件夹列表 */}
+              {folders.map(folder => (
                 <button
+                  key={folder.id}
                   type="button"
-                  onClick={() => setSelectedFolderId(null)}
+                  onClick={() => setSelectedFolderId(folder.id)}
                   className={`
                     w-full flex items-center gap-2 px-4 py-3 text-sm text-left transition-colors
-                    ${selectedFolderId === null
+                    ${selectedFolderId === folder.id
                       ? 'bg-primary text-primary-foreground'
                       : 'hover:bg-accent'
                     }
                   `}
                 >
-                  <HomeIcon className="w-4 h-4 flex-shrink-0" />
-                  <span>我的文件（根目录）</span>
+                  <FolderIcon className="w-4 h-4 flex-shrink-0" />
+                  <span className="truncate">{folder.name}</span>
                 </button>
+              ))}
 
-                {/* 文件夹列表 */}
-                {folders.map(folder => (
-                  <button
-                    key={folder.id}
-                    type="button"
-                    onClick={() => setSelectedFolderId(folder.id)}
-                    className={`
-                      w-full flex items-center gap-2 px-4 py-3 text-sm text-left transition-colors
-                      ${selectedFolderId === folder.id
-                        ? 'bg-primary text-primary-foreground'
-                        : 'hover:bg-accent'
-                      }
-                    `}
-                  >
-                    <FolderIcon className="w-4 h-4 flex-shrink-0" />
-                    <span className="truncate">{folder.name}</span>
-                  </button>
-                ))}
+              {folders.length === 0 && (
+                <EmptyState icon={FolderIcon} title="暂无可选文件夹" compact />
+              )}
+            </div>
+          )}
+        </div>
 
-                {folders.length === 0 && (
-                  <EmptyState icon={FolderIcon} title="暂无可选文件夹" compact />
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* 底部按钮 */}
-          <DialogFooter className="border-t px-6 py-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={loading}
-            >
-              取消
-            </Button>
-            <Button
-              type="submit"
-              disabled={loading || loadingFolders}
-            >
-              {loading ? '移动中...' : '确定'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        {/* 底部按钮 */}
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t px-6 py-4">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={loading}
+          >
+            取消
+          </Button>
+          <Button
+            type="submit"
+            disabled={loading || loadingFolders}
+          >
+            {loading ? '移动中...' : '确定'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

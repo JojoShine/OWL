@@ -313,6 +313,7 @@ export default function NotificationsPage() {
             onMarkAsRead={handleMarkAsRead}
             onDelete={handleDelete}
             onNotificationClick={handleNotificationClick}
+            onRefresh={fetchNotifications}
             isLoading={isLoading}
             pagination={{ page, total, pageSize: limit }}
             onPageChange={setPage}

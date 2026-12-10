@@ -1,17 +1,19 @@
+import { ProTable } from '@ant-design/pro-components/table';
+import { Button as AntButton, Modal, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useEffect, useCallback } from 'react';
 import { thirdPartyKeysApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Plus, Edit, Trash2, RefreshCw, Power, BookOpen } from 'lucide-react';
+import { Plus, BookOpen } from 'lucide-react';
 import KeyFormDialog from '@/components/third-party-keys/key-form-dialog';
 import SecretDisplayDialog from '@/components/third-party-keys/secret-display-dialog';
 import SignatureGuideDialog from '@/components/third-party-keys/signature-guide-dialog';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { DataTable } from '@/components/common/DataTable';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { useProTableProps } from '@/components/common/native-table';
 import { PageHeader, PageShell, PageSurface, PageToolbar, PageWorkspace } from '@/components/layout/page-shell';
 import { useListQuery } from '@/lib/hooks/use-list-query';
 
@@ -168,14 +170,14 @@ export default function ThirdPartyKeysPage() {
   // 状态徽章颜色
   const getStatusBadge = (status, expiresAt) => {
     if (expiresAt && new Date(expiresAt) <= new Date()) {
-      return <Badge variant="destructive">已过期</Badge>;
+      return <Tag variant="outlined" color="error">已过期</Tag>;
     }
     const statusMap = {
-      active: { label: '启用', variant: 'default' },
-      inactive: { label: '禁用', variant: 'secondary' },
+      active: { label: '启用', color: 'success' },
+      inactive: { label: '禁用', color: 'default' },
     };
     const config = statusMap[status] || statusMap.active;
-    return <Badge variant={config.variant}>{config.label}</Badge>;
+    return <Tag variant="outlined" color={config.color}>{config.label}</Tag>;
   };
 
   // 搜索字段配置
@@ -221,8 +223,8 @@ export default function ThirdPartyKeysPage() {
       label: '权限范围',
       render: (value = []) => (
         <div className="flex max-w-72 flex-wrap gap-1">
-          {value.slice(0, 2).map((scope) => <Badge key={scope} variant="neutral">{scope}</Badge>)}
-          {value.length > 2 ? <Badge variant="outline">+{value.length - 2}</Badge> : null}
+          {value.slice(0, 2).map((scope) => <Tag variant="outlined" key={scope}>{scope}</Tag>)}
+          {value.length > 2 ? <Tag variant="outlined">+{value.length - 2}</Tag> : null}
         </div>
       )
     },
@@ -243,6 +245,24 @@ export default function ThirdPartyKeysPage() {
     }
   ];
 
+  const tableProps = useProTableProps({
+    onRefresh: fetchKeys,
+    columns,
+    data: keys,
+    loading: isLoading,
+    pagination,
+    onPageChange: handlePageChange,
+    onPageSizeChange: handlePageSizeChange,
+    actions: (row) => (
+      <>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleEdit(row)}>编辑</AntButton>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleChangeStatus(row)}>{row.status === 'active' ? '禁用' : '启用'}</AntButton>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleRegenerate(row)}>重新生成</AntButton>
+        <AntButton type="link" danger size="small" autoInsertSpace={false} onClick={() => handleDelete(row)}>删除</AntButton>
+      </>
+    ),
+  });
+
   return (
     <PageShell>
       <PageHeader
@@ -256,62 +276,16 @@ export default function ThirdPartyKeysPage() {
       />
       <PageWorkspace>
         <PageToolbar>
-        <SearchFilter
-          variant="toolbar"
-          fields={searchFields}
-          values={searchValues}
-          onChange={setSearchValues}
-          onSearch={handleSearch}
-          onReset={handleReset}
-        />
+        <BetaSchemaForm {...queryFormProps({
+          fields: searchFields,
+          values: searchValues,
+          onChange: setSearchValues,
+          onSearch: handleSearch,
+          onReset: handleReset,
+        })} />
         </PageToolbar>
         <PageSurface className="p-0">
-        <DataTable
-          variant="workspace"
-          density="compact"
-          columns={columns}
-          data={keys}
-          loading={isLoading}
-          pagination={pagination}
-          onPageChange={handlePageChange}
-          onPageSizeChange={handlePageSizeChange}
-          actions={(row) => (
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleEdit(row)}
-                title="编辑"
-              >
-                <Edit className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleChangeStatus(row)}
-                title={row.status === 'active' ? '禁用' : '启用'}
-              >
-                <Power className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRegenerate(row)}
-                title="重新生成密钥"
-              >
-                <RefreshCw className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleDelete(row)}
-                title="删除"
-              >
-                <Trash2 className="h-4 w-4 text-destructive" />
-              </Button>
-            </div>
-          )}
-        />
+        <ProTable {...tableProps} />
         </PageSurface>
       </PageWorkspace>
 
@@ -333,52 +307,61 @@ export default function ThirdPartyKeysPage() {
       <SignatureGuideDialog open={guideOpen} onOpenChange={setGuideOpen} />
 
       {/* 确认删除对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={confirmDialogOpen}
-        onOpenChange={setConfirmDialogOpen}
-        onConfirm={handleConfirmDelete}
         title="确认删除密钥"
-        description={
-          keyToDelete
-            ? `确定要删除密钥 "${keyToDelete.client_name}" 吗？此操作无法撤销。`
-            : ''
-        }
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setConfirmDialogOpen(false)}
+        onOk={() => { handleConfirmDelete(); setConfirmDialogOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{keyToDelete
+            ? `确定要删除密钥 "${keyToDelete.client_name}" 吗？此操作无法撤销。`
+            : ''}</p>
+      </Modal>
 
       {/* 确认重新生成对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={regenerateDialogOpen}
-        onOpenChange={setRegenerateDialogOpen}
-        onConfirm={handleConfirmRegenerate}
         title="确认重新生成密钥"
-        description={
-          keyToRegenerate
-            ? `确定要重新生成密钥 "${keyToRegenerate.client_name}" 的API Secret吗？旧密钥将立即失效。`
-            : ''
-        }
-        confirmText="重新生成"
+        centered
+        width={425}
+        closable={false}
+        okText="重新生成"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setRegenerateDialogOpen(false)}
+        onOk={() => { handleConfirmRegenerate(); setRegenerateDialogOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{keyToRegenerate
+            ? `确定要重新生成密钥 "${keyToRegenerate.client_name}" 的API Secret吗？旧密钥将立即失效。`
+            : ''}</p>
+      </Modal>
 
       {/* 确认改变状态对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={statusDialogOpen}
-        onOpenChange={setStatusDialogOpen}
-        onConfirm={handleConfirmChangeStatus}
         title={keyToChangeStatus?.status === 'active' ? '确认禁用密钥' : '确认启用密钥'}
-        description={
-          keyToChangeStatus
-            ? `确定要${keyToChangeStatus.status === 'active' ? '禁用' : '启用'}密钥 "${keyToChangeStatus.client_name}" 吗？`
-            : ''
-        }
-        confirmText={keyToChangeStatus?.status === 'active' ? '禁用' : '启用'}
+        centered
+        width={425}
+        closable={false}
+        okText={keyToChangeStatus?.status === 'active' ? '禁用' : '启用'}
         cancelText="取消"
-        variant={keyToChangeStatus?.status === 'active' ? 'destructive' : 'default'}
-      />
+        okButtonProps={{ danger: (keyToChangeStatus?.status === 'active' ? 'destructive' : 'default') === 'destructive' }}
+        onCancel={() => setStatusDialogOpen(false)}
+        onOk={() => { handleConfirmChangeStatus(); setStatusDialogOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{keyToChangeStatus
+            ? `确定要${keyToChangeStatus.status === 'active' ? '禁用' : '启用'}密钥 "${keyToChangeStatus.client_name}" 吗？`
+            : ''}</p>
+      </Modal>
     </PageShell>
   );
 }

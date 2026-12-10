@@ -74,11 +74,11 @@ function createHttpApp({ maskingMiddleware } = {}) {
     max: parseInt(process.env.RATE_LIMIT_MAX) || (isProduction ? 100 : 1000),
     message: '请求过于频繁，请稍后再试',
     skip: (req) => {
+      const path = `${req.baseUrl}${req.path}`;
       // 排除以下接口不受限流影响：
       // - 监控接口（需要高频轮询）
       // - 健康检查接口
       // - 验证码接口（登录页面需要频繁刷新）
-      // - 认证接口（登录、注册等）
       // - 仪表板接口（需要频繁刷新）
       // - 文件接口（文件操作可能较多）
       // - 动态模块导入接口（数据导入可能触发多次请求）
@@ -92,11 +92,11 @@ function createHttpApp({ maskingMiddleware } = {}) {
       ];
 
       // 动态模块导入接口单独排除（仅排除 import 路径，不影响其他模块请求）
-      if (req.path.match(/^\/api\/modules\/[^/]+\/import$/)) {
+      if (/^\/api\/modules\/[^/]+\/import$/.test(path)) {
         return true;
       }
 
-      return excludedPaths.some(path => req.path.startsWith(path));
+      return excludedPaths.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
     },
   });
   app.use('/api/', limiter);

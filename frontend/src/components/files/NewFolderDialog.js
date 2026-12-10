@@ -1,3 +1,5 @@
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState } from 'react';
@@ -7,14 +9,6 @@ import { toast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 
 /**
  * 新建文件夹对话框
@@ -75,51 +69,50 @@ export default function NewFolderDialog({ open, onClose, parentFolderId, onSucce
   if (!open) return null;
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
-      <DialogContent className="max-w-md gap-0 p-0" showCloseButton={!creating}>
-        {/* 头部 */}
-        <DialogHeader className="border-b px-6 py-5 pr-12">
-          <DialogTitle className="flex items-center gap-2">
-            <FolderPlusIcon className="w-5 h-5 text-primary" />
-            新建文件夹
-          </DialogTitle>
-          <DialogDescription>在当前目录中创建一个新文件夹</DialogDescription>
-        </DialogHeader>
-
-        {/* 内容 */}
-        <div className="px-6 py-4">
-          <Label htmlFor="new-folder-name" className="mb-2 block">
-            文件夹名称
-          </Label>
-          <Input
-            id="new-folder-name"
-            type="text"
-            value={folderName}
-            onChange={(e) => setFolderName(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="输入文件夹名称"
-            autoFocus
-            disabled={creating}
-          />
-        </div>
-
-        {/* 底部按钮 */}
-        <DialogFooter className="border-t px-6 py-4">
-          <Button
-            variant="outline"
-            onClick={handleClose}
-            disabled={creating}
-          >
-            取消
-          </Button>
-          <Button
-            onClick={handleCreate}
-            disabled={creating || !folderName.trim()}
-          >
-            {creating ? '创建中...' : '创建'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={handleClose}
+      title={<span className="flex items-center gap-2">
+        <FolderPlusIcon className="w-5 h-5 text-primary" />
+        新建文件夹
+          </span>}
+      width={448}
+      centered
+      destroyOnHidden
+      closable={!creating}
+      footer={<>
+        <Button
+          variant="outline"
+          onClick={handleClose}
+          disabled={creating}
+        >
+          取消
+        </Button>
+        <Button
+          onClick={handleCreate}
+          disabled={creating || !folderName.trim()}
+        >
+          {creating ? '创建中...' : '创建'}
+        </Button>
+      </>}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">在当前目录中创建一个新文件夹</p>
+      <div className="px-6 py-4">
+        <Label htmlFor="new-folder-name" className="mb-2 block">
+          文件夹名称
+        </Label>
+        <Input
+          id="new-folder-name"
+          type="text"
+          value={folderName}
+          onChange={(e) => setFolderName(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="输入文件夹名称"
+          autoFocus
+          disabled={creating}
+        />
+      </div>
+    </Modal>
   );
 }

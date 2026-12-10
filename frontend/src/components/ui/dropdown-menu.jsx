@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Dropdown } from 'antd';
 import { CheckIcon, CircleIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Button } from './button';
 import './overlay-compat.css';
 
 function DropdownMenu({ children, open, defaultOpen = false, onOpenChange }) {
@@ -49,7 +50,7 @@ function DropdownMenu({ children, open, defaultOpen = false, onOpenChange }) {
     classNames={{ root: cn('owl-dropdown', content?.props.className) }} menu={{ items: items(content?.props.children), selectable: false }} destroyOnHidden>{trigger}</Dropdown>;
 }
 const DropdownMenuTrigger = React.forwardRef(function DropdownMenuTrigger({ asChild, children, ...props }, ref) {
-  return asChild ? React.cloneElement(React.Children.only(children), { ...props, ref, onClick: (event) => { children.props.onClick?.(event); if (!event.defaultPrevented) props.onClick?.(event); } }) : <button type="button" ref={ref} {...props}>{children}</button>;
+  return asChild ? React.cloneElement(React.Children.only(children), { ...props, ref, onClick: (event) => { children.props.onClick?.(event); if (!event.defaultPrevented) props.onClick?.(event); } }) : <Button variant="outline" ref={ref} {...props}>{children}</Button>;
 });
 function DropdownMenuPortal({ children }) { return children; }
 function DropdownMenuContent({ children }) { return children; }

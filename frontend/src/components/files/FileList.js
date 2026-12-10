@@ -1,5 +1,8 @@
 
 import { useState } from 'react';
+import { Button, Dropdown, Tag } from 'antd';
+import { ProTable } from '@ant-design/pro-components/table';
+import { pageListTableProps, proTableOptions } from '@/components/common/native-table';
 import {
   FolderIcon,
   MoreVerticalIcon,
@@ -102,9 +105,9 @@ function GridItem({ item, isFolder, onItemClick, onAction }) {
                 {formatFileSize(item.size)}
               </span>
               {item.mime_type && (
-                <span className={`text-xs px-2 py-0.5 rounded-full border ${getFileCategoryColor(item.original_name, item.mime_type)}`}>
+                <Tag variant="outlined" color={getFileCategoryColor(item.original_name, item.mime_type)}>
                   {item.mime_type.split('/')[1]?.toUpperCase() || 'FILE'}
-                </span>
+                </Tag>
               )}
             </>
           )}
@@ -214,161 +217,6 @@ function GridItem({ item, isFolder, onItemClick, onAction }) {
 }
 
 /**
- * 文件/文件夹项组件（列表视图）
- */
-function ListItem({ item, isFolder, onItemClick, onAction }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const { canRead: checkRead, canUpdate: checkUpdate, canDelete: checkDelete } = usePermission();
-
-  // 检查文件和文件夹权限
-  const canRead = isFolder ? checkRead('folders') : checkRead('files');
-  const canUpdate = isFolder ? checkUpdate('folders') : checkUpdate('files');
-  const canDelete = isFolder ? checkDelete('folders') : checkDelete('files');
-
-  const FileIconComponent = isFolder ? FolderIcon : getFileIcon(item.original_name || item.name, item.mime_type);
-
-  const handleAction = (action) => {
-    setMenuOpen(false);
-    onAction(item, action, isFolder);
-  };
-
-  return (
-    <div
-      className="
-        flex items-center gap-4 px-4 py-3 rounded-lg border border-border bg-card
-        hover:border-primary/50 hover:bg-accent cursor-pointer
-        transition-all group
-      "
-    >
-      {/* 图标和名称 */}
-      <div
-        onClick={() => onItemClick(item, isFolder)}
-        className="flex items-center gap-3 flex-1 min-w-0"
-      >
-        <FileIconComponent className="w-8 h-8 text-muted-foreground flex-shrink-0" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-foreground truncate">
-            {isFolder ? item.name : item.original_name}
-          </p>
-          {!isFolder && item.mime_type && (
-            <p className="text-xs text-muted-foreground truncate">
-              {item.mime_type}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {/* 大小 */}
-      <div className="w-24 text-sm text-muted-foreground text-right flex-shrink-0">
-        {isFolder ? (
-          item.fileCount !== undefined ? `${item.fileCount} 项` : '-'
-        ) : (
-          formatFileSize(item.size)
-        )}
-      </div>
-
-      {/* 修改时间 */}
-      <div className="w-32 text-sm text-muted-foreground text-right flex-shrink-0">
-        {formatDate(item.updated_at || item.created_at)}
-      </div>
-
-      {/* 操作菜单 */}
-      <div className="relative flex-shrink-0">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setMenuOpen(!menuOpen);
-          }}
-          className="p-1.5 opacity-0 group-hover:opacity-100 hover:bg-accent rounded-lg transition-opacity"
-        >
-          <MoreVerticalIcon className="w-4 h-4 text-muted-foreground" />
-        </button>
-
-        {menuOpen && (
-          <>
-            <div
-              className="fixed inset-0 z-10"
-              onClick={() => setMenuOpen(false)}
-            />
-            <div className="absolute right-0 mt-1 w-48 bg-popover border border-border rounded-lg shadow-lg z-20">
-              {!isFolder && (
-                <>
-                  {canRead && (
-                    <button
-                      onClick={() => handleAction('preview')}
-                      className="w-full flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-accent"
-                    >
-                      <EyeIcon className="w-4 h-4" />
-                      预览
-                    </button>
-                  )}
-                  {canRead && (
-                    <button
-                      onClick={() => handleAction('download')}
-                      className="w-full flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-accent"
-                    >
-                      <DownloadIcon className="w-4 h-4" />
-                      下载
-                    </button>
-                  )}
-                  {canUpdate && (
-                    <button
-                      onClick={() => handleAction('share')}
-                      className="w-full flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-accent"
-                    >
-                      <ShareIcon className="w-4 h-4" />
-                      分享
-                    </button>
-                  )}
-                  {(canRead || canUpdate) && <div className="border-t border-border my-1" />}
-                </>
-              )}
-              {canUpdate && (
-                <button
-                  onClick={() => handleAction('rename')}
-                  className="w-full flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-accent"
-                >
-                  <EditIcon className="w-4 h-4" />
-                  重命名
-                </button>
-              )}
-              {canUpdate && (
-                <button
-                  onClick={() => handleAction('move')}
-                  className="w-full flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-accent"
-                >
-                  <MoveIcon className="w-4 h-4" />
-                  移动
-                </button>
-              )}
-              {canUpdate && (
-                <button
-                  onClick={() => handleAction('permissions')}
-                  className="w-full flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-accent"
-                >
-                  <LockIcon className="w-4 h-4" />
-                  权限
-                </button>
-              )}
-              {canUpdate && canDelete && <div className="border-t border-border my-1" />}
-              {canDelete && (
-                <button
-                  onClick={() => handleAction('delete')}
-                  className="w-full flex items-center gap-2 px-4 py-2 text-sm text-destructive hover:bg-destructive/10"
-                >
-                  <TrashIcon className="w-4 h-4" />
-                  删除
-                </button>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
  * 文件列表主组件
  */
 export default function FileList({
@@ -377,6 +225,7 @@ export default function FileList({
   currentFolder = null,
   viewMode = 'grid',
   loading = false,
+  onRefresh,
   onFolderClick,
   onFileClick,
   onAction
@@ -394,6 +243,70 @@ export default function FileList({
     onAction?.(item, action, isFolder);
   };
 
+  const { canRead, canUpdate, canDelete } = usePermission();
+  const listColumns = [
+    {
+      title: '名称',
+      key: 'name',
+      render: (_, { item, isFolder }) => {
+        const Icon = isFolder ? FolderIcon : getFileIcon(item.original_name, item.mime_type);
+        const name = isFolder ? item.name : item.original_name;
+        return (
+          <div className="flex items-center gap-3">
+            <Icon className="size-5 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <Button type="link" className="h-auto max-w-sm px-0" onClick={() => handleItemClick(item, isFolder)}>{name}</Button>
+              {!isFolder && item.mime_type && <div className="text-xs text-muted-foreground">{item.mime_type}</div>}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      title: '大小',
+      key: 'size',
+      align: 'right',
+      render: (_, { item, isFolder }) => isFolder
+        ? (item.fileCount !== undefined ? `${item.fileCount} 项` : '-')
+        : formatFileSize(item.size),
+    },
+    {
+      title: '修改时间',
+      key: 'updated',
+      align: 'right',
+      render: (_, { item }) => formatDate(item.updated_at || item.created_at),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      align: 'right',
+      valueType: 'option',
+      disable: true,
+      render: (_, { item, isFolder }) => {
+        const resource = isFolder ? 'folders' : 'files';
+        const items = [
+          ...(!isFolder && canRead(resource) ? [
+            { key: 'preview', label: '预览', icon: <EyeIcon className="size-4" /> },
+            { key: 'download', label: '下载', icon: <DownloadIcon className="size-4" /> },
+          ] : []),
+          ...(canUpdate(resource) ? [
+            ...(!isFolder ? [{ key: 'share', label: '分享', icon: <ShareIcon className="size-4" /> }] : []),
+            { key: 'rename', label: '重命名', icon: <EditIcon className="size-4" /> },
+            { key: 'move', label: '移动', icon: <MoveIcon className="size-4" /> },
+            { key: 'permissions', label: '权限', icon: <LockIcon className="size-4" /> },
+          ] : []),
+          ...(canDelete(resource) ? [{ key: 'delete', label: '删除', danger: true, icon: <TrashIcon className="size-4" /> }] : []),
+        ];
+        return items.length ? (
+          <Dropdown menu={{ items, onClick: ({ key }) => handleAction(item, key, isFolder) }} trigger={['click']}>
+            <Button type="link" size="small" autoInsertSpace={false}
+              aria-label={`操作 ${isFolder ? item.name : item.original_name}`}>更多</Button>
+          </Dropdown>
+        ) : null;
+      },
+    },
+  ];
+
   const isEmpty = folders.length === 0 && files.length === 0;
 
   return (
@@ -407,9 +320,9 @@ export default function FileList({
       {/* 内容区域 - 添加 min-height 防止抖动，添加 transition 平滑过渡 */}
       <div className="min-h-[400px] transition-opacity duration-200">
         {/* 加载状态 */}
-        {loading ? (
+        {viewMode === 'grid' && loading ? (
           <Loading size="md" variant="pulse" />
-        ) : isEmpty ? (
+        ) : viewMode === 'grid' && isEmpty ? (
           /* 空状态 */
           <EmptyState
             icon={FolderIcon}
@@ -446,38 +359,23 @@ export default function FileList({
               ))}
             </div>
           ) : (
-            /* 列表视图 */
-            <div className="space-y-2">
-              {/* 表头 */}
-              <div className="flex items-center gap-4 px-4 py-2 text-sm font-medium text-muted-foreground border-b border-border">
-                <div className="flex-1">名称</div>
-                <div className="w-24 text-right">大小</div>
-                <div className="w-32 text-right">修改时间</div>
-                <div className="w-10" />
-              </div>
-
-              {/* 文件夹 */}
-              {folders.map(folder => (
-                <ListItem
-                  key={`folder-${folder.id}`}
-                  item={folder}
-                  isFolder={true}
-                  onItemClick={handleItemClick}
-                  onAction={handleAction}
-                />
-              ))}
-
-              {/* 文件 */}
-              {files.map(file => (
-                <ListItem
-                  key={`file-${file.id}`}
-                  item={file}
-                  isFolder={false}
-                  onItemClick={handleItemClick}
-                  onAction={handleAction}
-                />
-              ))}
-            </div>
+            <ProTable
+              {...pageListTableProps}
+              search={false}
+              options={proTableOptions(onRefresh)}
+              loading={loading}
+              locale={{ emptyText: loading ? null : <EmptyState icon={FolderIcon} title="此文件夹为空"
+                description="上传文件或创建新文件夹后，内容会显示在这里" /> }}
+              columnsState={{ persistenceKey: 'owl-files-pro-columns', persistenceType: 'localStorage' }}
+              pagination={false}
+              columns={listColumns}
+              dataSource={[
+                ...folders.map((item) => ({ item, isFolder: true })),
+                ...files.map((item) => ({ item, isFolder: false })),
+              ]}
+              rowKey={({ item, isFolder }) => `${isFolder ? 'folder' : 'file'}-${item.id}`}
+              scroll={{ x: 'max-content' }}
+            />
           )}
           </div>
         )}

@@ -19,7 +19,6 @@ const standardPages = [
 const standardDialogs = [
   'src/components/roles/role-form-dialog.jsx',
   'src/components/departments/department-form-dialog.jsx',
-  'src/components/menus/menu-form-dialog.jsx',
   'src/components/sensitive-fields/sensitive-field-form-dialog.jsx',
   'src/components/third-party-keys/key-form-dialog.jsx',
   'src/components/notification/EmailTemplateFormDialog.jsx',
@@ -46,11 +45,23 @@ describe('standard admin pages', () => {
   it.each(standardDialogs)('%s keeps dialog context and actions reachable', (file) => {
     const source = read(file);
 
-    expect(source).toContain('<DialogHeader');
-    expect(source).toContain('<DialogTitle');
-    expect(source).toContain('<DialogDescription');
-    expect(source).toContain('<DialogFooter');
-    expect(source).toMatch(/max-h-\[85d?vh\]/);
-    expect(source).toMatch(/overflow-y-auto/);
+    expect(source).toContain('<Modal');
+    expect(source).toContain('title=');
+    expect(source).toContain('footer=');
+    expect(source).toMatch(/maxHeight: 'calc\(85d?vh/);
+    expect(source).toContain("overflowY: 'auto'");
+  });
+
+  it('keeps the menu form actions in the native modal footer', () => {
+    const source = read('src/components/menus/menu-form-dialog.jsx');
+
+    expect(source).toContain('<Modal');
+    expect(source).toContain('title=');
+    expect(source).toContain("maxHeight: 'calc(100dvh - 48px)'");
+    expect(source).toContain("body: { minHeight: 0, overflowY: 'auto' }");
+    expect(source).toContain('cancelText="取消"');
+    expect(source).toContain("okButtonProps={{ htmlType: 'submit', form: formId");
+    expect(source).toContain('<form id={formId}');
+    expect(source).not.toContain('footer={null}');
   });
 });

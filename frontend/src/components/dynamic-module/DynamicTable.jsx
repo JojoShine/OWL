@@ -1,11 +1,14 @@
-
+import { Button, Tag } from 'antd';
+import { ProTable } from '@ant-design/pro-components/table';
 import { formatDateTime } from '@/lib/utils/date';
 import { maskByType } from '@/lib/utils/mask';
-import { DataTable } from '@/components/common/DataTable';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Edit, Trash2, Eye } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { useProTableProps } from '@/components/common/native-table';
+
+const enumTagColors = new Map([
+  ['default', 'processing'], ['secondary', 'default'], ['outline', 'default'],
+  ['destructive', 'error'], ['success', 'success'], ['warning', 'warning'],
+  ['info', 'processing'], ['neutral', 'default'],
+]);
 
 /**
  * 动态表格组件
@@ -15,36 +18,21 @@ export function DynamicTable({
   data = [],
   fields = [],
   loading = false,
+  onRefresh,
   onEdit,
   onDelete,
   onView, // 新增：查看回调
   selectedRows = [],
   onSelectRows,
   features = {},
+  pagination,
+  onPageChange,
+  onPageSizeChange,
 }) {
   // 只显示在列表中的字段，并按顺序排序
   const listFields = fields
     .filter((f) => f.showInList)
     .sort((a, b) => (a.listSort || 0) - (b.listSort || 0));
-
-  const handleSelectAll = (checked) => {
-    if (checked) {
-      onSelectRows?.(data.map((item) => item.id));
-    } else {
-      onSelectRows?.([]);
-    }
-  };
-
-  const handleSelectRow = (id, checked) => {
-    if (checked) {
-      onSelectRows?.([...selectedRows, id]);
-    } else {
-      onSelectRows?.(selectedRows.filter((rowId) => rowId !== id));
-    }
-  };
-
-  const isRowSelected = (id) => selectedRows.includes(id);
-  const isAllSelected = data.length > 0 && data.every((row) => selectedRows.includes(row.id));
 
   // 格式化字段值
   const formatFieldValue = (value, field) => {
@@ -57,12 +45,12 @@ export function DynamicTable({
       const mapping = field.codeMapping.mappings?.[String(value)];
       if (mapping) {
         return (
-          <Badge
-            variant={mapping.variant || 'default'}
-            style={mapping.color ? { backgroundColor: mapping.color } : undefined}
+          <Tag
+            variant="outlined"
+            color={(typeof mapping.color === 'string' && mapping.color) || enumTagColors.get(mapping.variant) || 'processing'}
           >
             {mapping.label}
-          </Badge>
+          </Tag>
         );
       }
     }
@@ -86,9 +74,9 @@ export function DynamicTable({
           const mapped = field.formatOptions.enumMap[value];
           if (mapped) {
             return (
-              <Badge variant={mapped.variant || 'default'}>
+              <Tag variant="outlined" color={enumTagColors.get(mapped.variant) ?? 'processing'}>
                 {mapped.label || value}
-              </Badge>
+              </Tag>
             );
           }
         }
@@ -97,9 +85,9 @@ export function DynamicTable({
       case 'boolean':
         // 布尔值显示
         return (
-          <Badge variant={value ? 'default' : 'secondary'}>
+          <Tag variant="outlined" color={value ? 'success' : 'default'}>
             {value ? '是' : '否'}
-          </Badge>
+          </Tag>
         );
 
       case 'mask':
@@ -150,26 +138,7 @@ export function DynamicTable({
     }
   };
 
-  const columns = [
-    ...(features.batchDelete ? [{
-      key: '__selection',
-      label: (
-        <Checkbox
-          checked={isAllSelected}
-          onCheckedChange={handleSelectAll}
-          aria-label="全选"
-        />
-      ),
-      width: 50,
-      render: (_, row) => (
-        <Checkbox
-          checked={isRowSelected(row.id)}
-          onCheckedChange={(checked) => handleSelectRow(row.id, checked)}
-          aria-label={`选择行 ${row.id}`}
-        />
-      ),
-    }] : []),
-    ...listFields.map((field) => ({
+  const columns = listFields.map((field) => ({
       key: field.name,
       label: field.label,
       width: field.listWidth,
@@ -180,36 +149,41 @@ export function DynamicTable({
         ? 'text-center'
         : field.listAlign === 'right' ? 'text-right' : undefined,
       render: (value) => formatFieldValue(value, field),
-    })),
-  ];
+  }));
 
   const renderActions = (row) => (
     <>
-      <Button variant="ghost" size="icon-sm" onClick={() => onView?.(row)} title="查看" aria-label={`查看 ${row.id}`}>
-        <Eye className="h-4 w-4" />
-      </Button>
+      <Button type="link" size="small" autoInsertSpace={false} onClick={() => onView?.(row)} aria-label={`查看 ${row.id}`}>查看</Button>
       {features.update ? (
-        <Button variant="ghost" size="icon-sm" onClick={() => onEdit?.(row)} title="编辑" aria-label={`编辑 ${row.id}`}>
-          <Edit className="h-4 w-4" />
-        </Button>
+        <Button type="link" size="small" autoInsertSpace={false} onClick={() => onEdit?.(row)} aria-label={`编辑 ${row.id}`}>编辑</Button>
       ) : null}
       {features.delete ? (
-        <Button variant="ghost" size="icon-sm" onClick={() => onDelete?.(row)} title="删除" aria-label={`删除 ${row.id}`}>
-          <Trash2 className="h-4 w-4 text-destructive" />
-        </Button>
+        <Button type="link" danger size="small" autoInsertSpace={false} onClick={() => onDelete?.(row)} aria-label={`删除 ${row.id}`}>删除</Button>
       ) : null}
     </>
   );
 
+  const tableProps = useProTableProps({
+    onRefresh,
+    columns,
+    data,
+    loading,
+    actions: renderActions,
+    pagination,
+    onPageChange,
+    onPageSizeChange,
+  });
+
   return (
-    <DataTable
-      variant="workspace"
-      density="compact"
-      columns={columns}
-      data={data}
-      loading={loading}
-      actions={renderActions}
-      emptyText="暂无数据"
-    />
+    <ProTable {...tableProps} rowSelection={features.batchDelete ? {
+      selectedRowKeys: selectedRows,
+      preserveSelectedRowKeys: true,
+      onSelect: (row, selected) => onSelectRows?.(selected
+        ? [...selectedRows, row.id]
+        : selectedRows.filter((id) => id !== row.id)),
+      onSelectAll: (selected) => onSelectRows?.(selected ? data.map((row) => row.id) : []),
+      getCheckboxProps: (row) => ({ 'aria-label': `选择行 ${row.id}`, disabled: loading }),
+      getTitleCheckboxProps: () => ({ 'aria-label': '全选', disabled: loading }),
+    } : undefined} />
   );
 }

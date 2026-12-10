@@ -1,20 +1,76 @@
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { userApi } from '@/lib/api';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Plus, Edit, Trash2 } from 'lucide-react';
-import { Switch } from '@/components/ui/switch';
+import { departmentApi, userApi } from '@/lib/api';
+import { Plus } from 'lucide-react';
 import UserFormDialog from '@/components/users/user-form-dialog';
-import { Alert, Button as AntButton, Modal } from 'antd';
+import { Alert, Button, Descriptions, Empty, Modal, Space, Switch, Tag, Typography } from 'antd';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { ProTable } from '@ant-design/pro-components/table';
 import { toast } from '@/components/ui/toast';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { UserTable } from '@/components/users/user-table';
+import { pageListTableProps, proTableOptions, tablePagination } from '@/components/common/native-table';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { RecordDetailsDialog } from '@/components/common/RecordDetailsDialog';
+import { formatDateTime } from '@/lib/utils/date';
 import { usePermission } from '@/lib/hooks/usePermission';
 import PlainAccessButton from '@/components/sensitive-fields/plain-access-button';
 import { PageHeader, PageShell, PageSurface, PageToolbar, PageWorkspace } from '@/components/layout/page-shell';
 import { useListQuery } from '@/lib/hooks/use-list-query';
+
+const userStatuses = {
+  active: { text: '正常', color: 'success' },
+  inactive: { text: '禁用', color: 'default' },
+  banned: { text: '封禁', color: 'warning' },
+};
+
+const accessLevelLabels = {
+  SELF: '本人数据', DEPARTMENT: '本部门及下级部门数据', ALL: '所有数据',
+};
+
+function userStatusTag(status) {
+  const { color, text } = userStatuses[status] ?? userStatuses.active;
+  return <Tag variant="outlined" color={color}>{text}</Tag>;
+}
+
+async function requestUserDetails(id, config) {
+  const response = await userApi.getUser(id, config);
+  const user = response.data;
+  if (!user?.department_id || user.department?.name) return response;
+  const department = await departmentApi.getDepartment(user.department_id, config).catch(() => null);
+  return { ...response, data: { ...user, department: department?.data } };
+}
+
+function renderUserDetails(user) {
+  return <Descriptions size="small" bordered column={{ xs: 1, sm: 2 }} items={[
+    { key: 'username', label: '用户名', children: user.username || '-' },
+    { key: 'real_name', label: '真实姓名', children: user.real_name || '-' },
+    { key: 'email', label: '邮箱', children: user.email || '-' },
+    { key: 'phone', label: '手机号', children: user.phone || '-' },
+    { key: 'status', label: '状态', children: userStatusTag(user.status) },
+    { key: 'department', label: '所属部门', children: user.department?.name || user.department_id || '-' },
+    { key: 'access', label: '数据查询权限', children: accessLevelLabels[user.access_level] ?? user.access_level ?? '-' },
+    { key: 'last_login', label: '最后登录', children: formatDateTime(user.last_login_at) },
+    { key: 'last_login_ip', label: '最后登录 IP', children: user.last_login_ip || '-' },
+    { key: 'created_at', label: '创建时间', children: formatDateTime(user.createdAt ?? user.created_at) },
+    { key: 'updated_at', label: '更新时间', children: formatDateTime(user.updatedAt ?? user.updated_at) },
+    { key: 'roles', label: '所属角色', span: 'filled', children: user.roles?.length
+      ? <Space wrap>{user.roles.map((role) => <Tag key={role.id} variant="outlined">{role.name || role.code}</Tag>)}</Space>
+      : '未分配角色' },
+  ]} />;
+}
+
+const searchFields = [
+  { type: 'text', name: 'keyword', placeholder: '搜索用户名、邮箱...' },
+  {
+    type: 'select',
+    name: 'status',
+    placeholder: '选择状态',
+    options: [
+      { value: 'all', label: '全部状态' },
+      ...Object.entries(userStatuses).map(([value, { text }]) => ({ value, label: text })),
+    ],
+  },
+];
 
 export default function UsersPage() {
   const { canCreate, canUpdate, canDelete } = usePermission();
@@ -26,9 +82,14 @@ export default function UsersPage() {
   const [pendingStatus, setPendingStatus] = useState(new Set());
   const statusRequests = useRef(new Set());
   const deleteRequest = useRef(false);
-  const { draftFilters: searchValues, setDraftFilters: setSearchValues, appliedFilters, queryVersion, pagination, setPagination, submit: handleSearch, reset: handleReset, setTotal } = useListQuery();
+  const {
+    draftFilters, setDraftFilters, appliedFilters, queryVersion, pagination,
+    setPagination, submit: handleSearch, reset: handleReset, setTotal,
+  } = useListQuery();
+  const [userSort, setUserSort] = useState({});
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [viewingUserId, setViewingUserId] = useState(null);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState(null);
   const latestRequestId = useRef(0);
@@ -43,7 +104,11 @@ export default function UsersPage() {
     setIsLoading(true);
     setLoadError('');
     try {
-      const response = await userApi.getUsers({ search, page, limit }, { errorMode: 'inline' });
+      const response = await userApi.getUsers({
+        search, page, limit,
+        ...(appliedFilters.status && { status: appliedFilters.status }),
+        ...(userSort.order && { sort: userSort.field, order: userSort.order === 'ascend' ? 'ASC' : 'DESC' }),
+      }, { errorMode: 'inline' });
       if (requestId !== latestRequestId.current) return;
 
       const usersData = response.data?.items || [];
@@ -62,15 +127,11 @@ export default function UsersPage() {
     } finally {
       if (requestId === latestRequestId.current) setIsLoading(false);
     }
-  }, [appliedFilters.keyword, pagination.page, pagination.pageSize, setTotal, setPagination]);
+  }, [appliedFilters.keyword, appliedFilters.status, pagination.page, pagination.pageSize, setTotal, setPagination, userSort]);
 
   useEffect(() => {
-    fetchUsers({
-      search: appliedFilters.keyword?.trim() || '',
-      page: pagination.page,
-      limit: pagination.pageSize,
-    });
-  }, [appliedFilters.keyword, fetchUsers, pagination.page, pagination.pageSize, queryVersion]);
+    fetchUsers();
+  }, [fetchUsers, queryVersion]);
 
   // 分页变化
   const handlePageChange = (newPage) => {
@@ -133,6 +194,7 @@ export default function UsersPage() {
     try {
       await userApi.updateUser(user.id, { status: newStatus });
       toast.success(newStatus === 'active' ? '已启用' : '已禁用');
+      if (appliedFilters.status) await fetchUsers();
     } catch (error) {
       // 失败回滚
       setUsers(prev => prev.map(u => u.id === user.id ? { ...u, status: prevStatus } : u));
@@ -142,17 +204,6 @@ export default function UsersPage() {
       statusRequests.current.delete(user.id);
       setPendingStatus(new Set(statusRequests.current));
     }
-  };
-
-  // 状态徽章颜色
-  const getStatusBadge = (status) => {
-    const statusMap = {
-      active: { label: '正常', variant: 'success' },
-      inactive: { label: '禁用', variant: 'neutral' },
-      banned: { label: '封禁', variant: 'warning' },
-    };
-    const config = statusMap[status] || statusMap.active;
-    return <Badge variant={config.variant}>{config.label}</Badge>;
   };
 
   // 判断数据是否已脱敏
@@ -175,36 +226,31 @@ export default function UsersPage() {
     return strValue.includes('***') || strValue.includes('****');
   };
 
-  // 搜索字段配置
-  const searchFields = [
-    {
-      type: 'text',
-      name: 'keyword',
-      placeholder: '搜索用户名、邮箱...'
-    }
-  ];
-
   // 表格列配置
   const columns = [
     {
-      key: 'username',
-      label: '用户',
-      render: (value, record) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="font-medium">{value || '-'}</span>
+      dataIndex: 'username',
+      title: '用户',
+      sorter: true,
+      sortOrder: userSort.field === 'username' ? userSort.order : null,
+      render: (_, record) => (
+        <Space orientation="vertical" size={0}>
+          <Typography.Text strong>{record.username || '-'}</Typography.Text>
           {record.real_name && (
-            <span className="text-xs text-muted-foreground">{record.real_name}</span>
+            <Typography.Text type="secondary">{record.real_name}</Typography.Text>
           )}
-        </div>
+        </Space>
       )
     },
     {
-      key: 'email',
-      label: '邮箱',
-      render: (value, record) => (
+      dataIndex: 'email',
+      title: '邮箱',
+      sorter: true,
+      sortOrder: userSort.field === 'email' ? userSort.order : null,
+      render: (_, record) => (
         <div className="flex items-center gap-2">
-          <span>{value || '-'}</span>
-          {value && isMasked(value, 'email') && (
+          <span>{record.email || '-'}</span>
+          {isMasked(record.email, 'email') && (
             <PlainAccessButton 
               tableName="owl_users" 
               fieldName="email"
@@ -216,12 +262,12 @@ export default function UsersPage() {
       )
     },
     {
-      key: 'phone',
-      label: '手机号',
-      render: (value, record) => (
+      dataIndex: 'phone',
+      title: '手机号',
+      render: (_, record) => (
         <div className="flex items-center gap-2">
-          <span>{value || '-'}</span>
-          {value && isMasked(value, 'phone') && (
+          <span>{record.phone || '-'}</span>
+          {isMasked(record.phone, 'phone') && (
             <PlainAccessButton 
               tableName="owl_users" 
               fieldName="phone"
@@ -233,53 +279,52 @@ export default function UsersPage() {
       )
     },
     {
-      key: 'status',
-      label: '状态',
-      render: (value, row) => (
-        <div className="flex items-center gap-2">
+      dataIndex: 'status',
+      title: '状态',
+      render: (_, row) => (
+        <Space>
           <Switch
-            checked={value === 'active'}
-            onCheckedChange={() => handleToggleStatus(row)}
+            size="small"
+            checked={row.status === 'active'}
+            onChange={() => handleToggleStatus(row)}
             disabled={!canUpdate('user') || pendingStatus.has(row.id)}
             aria-label={`切换用户 ${row.username} 状态`}
           />
-          {getStatusBadge(value)}
-        </div>
-      )
+          {userStatusTag(row.status)}
+        </Space>
+      ),
     },
     {
-      key: 'last_login_at',
-      label: '最后登录',
-      render: (value) => value ? new Date(value).toLocaleString('zh-CN') : '-'
-    }
+      dataIndex: 'last_login_at',
+      title: '最后登录',
+      render: (_, { last_login_at }) => last_login_at ? new Date(last_login_at).toLocaleString('zh-CN') : '-'
+    },
+    {
+      key: 'actions',
+      title: '操作',
+      align: 'right',
+      valueType: 'option',
+      disable: true,
+      render: (_, user) => (
+        <Space size={4}>
+          <Button type="link" size="small" autoInsertSpace={false}
+            onClick={() => setViewingUserId(user.id)} aria-label={`查看用户 ${user.username}`}>查看</Button>
+          {canUpdate('user') && (
+            <Button type="link" size="small" autoInsertSpace={false}
+              onClick={() => handleEdit(user)} aria-label={`编辑用户 ${user.username}`}>编辑</Button>
+          )}
+          {canDelete('user') && (
+            <Button type="link" danger size="small" autoInsertSpace={false}
+              onClick={() => handleDelete(user)} aria-label={`删除用户 ${user.username}`}>删除</Button>
+          )}
+        </Space>
+      ),
+    },
   ];
 
-  const renderUserActions = (user) => (
-    <>
-      {canUpdate('user') && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => handleEdit(user)}
-          aria-label={`编辑用户 ${user.username}`}
-          title="编辑用户"
-        >
-          <Edit className="h-4 w-4" />
-        </Button>
-      )}
-      {canDelete('user') && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => handleDelete(user)}
-          aria-label={`删除用户 ${user.username}`}
-          title="删除用户"
-        >
-          <Trash2 className="h-4 w-4 text-destructive" />
-        </Button>
-      )}
-    </>
-  );
+  const emptyText = loadError
+    ? '暂时无法显示数据'
+    : appliedFilters.keyword || appliedFilters.status ? '没有找到匹配的用户，请调整筛选条件' : '暂无用户';
 
   return (
     <PageShell>
@@ -289,8 +334,7 @@ export default function UsersPage() {
         meta={<span className="text-sm text-muted-foreground">共 {pagination.total} 位用户</span>}
         actions={
           canCreate('user') ? (
-            <Button onClick={handleAdd}>
-              <Plus className="h-4 w-4" />
+            <Button type="primary" icon={<Plus className="h-4 w-4" />} onClick={handleAdd}>
               新增用户
             </Button>
           ) : null
@@ -298,30 +342,51 @@ export default function UsersPage() {
       />
       <PageWorkspace>
         <PageToolbar>
-        <SearchFilter
-          variant="toolbar"
-          fields={searchFields}
-          values={searchValues}
-          onChange={setSearchValues}
-          onSearch={handleSearch}
-          onReset={handleReset}
-        />
+          <BetaSchemaForm {...queryFormProps({
+            fields: searchFields,
+            values: draftFilters,
+            onChange: setDraftFilters,
+            onSearch: handleSearch,
+            onReset: handleReset,
+          })} />
         </PageToolbar>
         <PageSurface className="p-0">
-        {loadError && <div className="p-4"><Alert type="error" showIcon title="用户列表加载失败" description={loadError} role="alert"
-          action={<AntButton autoInsertSpace={false} size="small" onClick={() => fetchUsers()}>重试</AntButton>} /></div>}
-        <UserTable
-          emptyText={loadError ? '暂时无法显示数据' : appliedFilters.keyword ? '没有找到匹配的用户，请调整筛选条件' : '暂无用户'}
-          columns={columns}
-          data={users}
-          loading={isLoading}
-          pagination={pagination}
-          onPageChange={handlePageChange}
-          onPageSizeChange={handlePageSizeChange}
-          actions={renderUserActions}
-        />
+          {loadError && (
+            <Alert className="mx-4 mt-4" type="error" showIcon title="用户列表加载失败"
+              description={loadError} role="alert"
+              action={<Button autoInsertSpace={false} size="small" onClick={() => fetchUsers()}>重试</Button>} />
+          )}
+          <ProTable
+            {...pageListTableProps}
+            rowKey="id"
+            columns={columns}
+            columnsState={{ persistenceKey: 'owl-users-pro-columns', persistenceType: 'localStorage' }}
+            search={false}
+            options={proTableOptions(fetchUsers)}
+            onChange={(_, __, sorter, extra) => {
+              if (extra.action !== 'sort') return;
+              setUserSort({ field: sorter.field, order: sorter.order });
+              handlePageChange(1);
+            }}
+            dataSource={users}
+            loading={isLoading}
+            onRow={() => ({ inert: isLoading || undefined })}
+            scroll={{ x: 840 }}
+            pagination={tablePagination(pagination, handlePageChange, handlePageSizeChange)}
+            locale={{ emptyText: isLoading ? null : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} /> }}
+            footer={pagination.total === 0 ? () => <Typography.Text type="secondary">共 0 条记录</Typography.Text> : undefined}
+          />
         </PageSurface>
       </PageWorkspace>
+
+      {viewingUserId != null && <RecordDetailsDialog
+        key={viewingUserId}
+        recordId={viewingUserId}
+        title="用户详情"
+        request={requestUserDetails}
+        renderDetails={renderUserDetails}
+        onClose={() => setViewingUserId(null)}
+      />}
 
       {/* 用户表单弹窗 */}
       <UserFormDialog
@@ -334,7 +399,7 @@ export default function UsersPage() {
       <Modal open={confirmDialogOpen} centered title="确认删除用户" width={420}
         onCancel={() => { if (!deleteRequest.current) setConfirmDialogOpen(false); }}
         closable={!deleting} keyboard={!deleting} mask={{ closable: false }}
-        footer={<><AntButton autoInsertSpace={false} disabled={deleting} onClick={() => setConfirmDialogOpen(false)}>取消</AntButton><AntButton autoInsertSpace={false} danger type="primary" loading={deleting} disabled={deleting} onClick={handleConfirmDelete}>删除</AntButton></>}>
+        footer={<><Button autoInsertSpace={false} disabled={deleting} onClick={() => setConfirmDialogOpen(false)}>取消</Button><Button autoInsertSpace={false} danger type="primary" loading={deleting} disabled={deleting} onClick={handleConfirmDelete}>删除</Button></>}>
         <p className="break-words">{userToDelete ? `确定要删除用户「${userToDelete.username}」吗？此操作无法撤销。` : ''}</p>
         {deleteError && <Alert type="error" title={deleteError} role="alert" className="mt-4" />}
       </Modal>

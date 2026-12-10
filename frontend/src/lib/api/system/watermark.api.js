@@ -1,4 +1,5 @@
 import axios from '../../utils/http-client';
+import { invalidateStartupDataAfter } from '@/lib/utils/startup-cache';
 
 export const watermarkApi = {
   // 获取水印配置（原始配置）
@@ -8,5 +9,5 @@ export const watermarkApi = {
   getRendered: () => axios.get('/watermark/rendered'),
 
   // 更新水印配置
-  updateConfig: (data) => axios.put('/watermark', data),
+  updateConfig: (data) => invalidateStartupDataAfter(axios.put('/watermark', data), 'watermark'),
 };

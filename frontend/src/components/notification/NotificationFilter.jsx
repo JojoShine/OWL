@@ -1,6 +1,7 @@
 
 import { useState, useEffect } from 'react';
-import { SearchFilter } from '@/components/common/SearchFilter';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
 
 const readStatusOptions = [
   { value: 'all', label: '全部状态' },
@@ -41,8 +42,8 @@ export default function NotificationFilter({ filters, onChange }) {
   };
 
   return (
-    <SearchFilter
-      fields={[
+    <BetaSchemaForm {...queryFormProps({
+      fields: [
         {
           type: 'select',
           name: 'readStatus',
@@ -57,12 +58,11 @@ export default function NotificationFilter({ filters, onChange }) {
           preserveAllValue: true,
           options: typeOptions,
         },
-      ]}
-      values={localFilters}
-      onChange={setLocalFilters}
-      onSearch={handleApply}
-      onReset={handleReset}
-      variant="toolbar"
-    />
+      ],
+      values: localFilters,
+      onChange: setLocalFilters,
+      onSearch: handleApply,
+      onReset: handleReset,
+    })} />
   );
 }

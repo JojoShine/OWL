@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import SensitiveFieldsPage from './index';
@@ -14,7 +14,6 @@ vi.mock('@/lib/api', () => ({ sensitiveFieldApi: { getSensitiveFields: vi.fn() }
 vi.mock('@/lib/utils', () => ({ cn: (...inputs) => inputs.filter(Boolean).join(' ') }));
 vi.mock('@/lib/hooks/usePermission', () => ({ usePermission: () => ({ canCreate: () => true, canUpdate: () => true, canDelete: () => true }) }));
 vi.mock('@/components/sensitive-fields/sensitive-field-form-dialog', () => ({ default: () => null }));
-vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 vi.mock('@/components/ui/date-picker', () => ({ DatePicker: () => null }));
 vi.mock('@/components/ui/combobox', () => ({ Combobox: () => null }));
 
@@ -23,9 +22,9 @@ it('shows all filters initially, submits selected filters and clears them on res
   const user = userEvent.setup();
   render(<SensitiveFieldsPage />);
   await waitFor(() => expect(sensitiveFieldApi.getSensitiveFields).toHaveBeenCalled());
-  await user.click(screen.getAllByRole('combobox')[0]);
+  await user.click(await screen.findByRole('combobox', { name: '选择脱敏类型' }));
   await user.click(await screen.findByText('手机号', { selector: '.ant-select-item-option-content' }));
-  await user.click(screen.getAllByRole('combobox')[1]);
+  await user.click(await screen.findByRole('combobox', { name: '选择状态' }));
   await user.click(await screen.findByText('禁用', { selector: '.ant-select-item-option-content' }));
   await user.type(screen.getByPlaceholderText('搜索字段名、表名...'), 'phone');
   await user.click(screen.getByRole('button', { name: '查询' }));
@@ -36,5 +35,5 @@ it('shows all filters initially, submits selected filters and clears them on res
   await waitFor(() => expect(sensitiveFieldApi.getSensitiveFields).toHaveBeenLastCalledWith({
     search: '', mask_type: undefined, is_active: undefined, page: 1, limit: 10,
   }));
-  expect(screen.getByText('全部脱敏类型', { selector: '.ant-select-content' })).toBeInTheDocument();
+  expect(await within(screen.getByRole('search')).findByText('全部脱敏类型')).toBeVisible();
 });
