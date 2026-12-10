@@ -3,19 +3,23 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { getStorageKey } from '@/lib/utils/storage-key';
 import { isSceneTheme, resolveSceneTheme, type SceneTheme } from '@/lib/theme/preferences';
 
+type SidebarColorMode = 'selected' | 'full';
+
 type Appearance = {
   sceneTheme: SceneTheme;
+  sidebarColorMode: SidebarColorMode;
   mounted: boolean;
   isPersonal: boolean;
   setSceneTheme: (scene: SceneTheme) => void;
+  setSidebarColorMode: (mode: SidebarColorMode) => void;
   setProjectDefault: (scene: string | null) => void;
   resetSceneTheme: () => void;
 };
 const AppearanceContext = createContext<Appearance | null>(null);
 const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-function preferenceKey() {
-  try { return getStorageKey('appearance-scene'); } catch { return null; }
+function preferenceKey(name = 'appearance-scene') {
+  try { return getStorageKey(name); } catch { return null; }
 }
 
 export function AppearanceProvider({ children, projectDefault = import.meta.env.VITE_APP_SCENE || 'general' }: {
@@ -23,6 +27,7 @@ export function AppearanceProvider({ children, projectDefault = import.meta.env.
   projectDefault?: string;
 }) {
   const [personal, setPersonal] = useState<SceneTheme | null>(null);
+  const [sidebarColorMode, updateSidebarColorMode] = useState<SidebarColorMode>('full');
   const [project, setProject] = useState<string | null>(projectDefault);
   const [mounted, setMounted] = useState(false);
 
@@ -31,6 +36,8 @@ export function AppearanceProvider({ children, projectDefault = import.meta.env.
       const key = preferenceKey();
       const value = key ? localStorage.getItem(key) : null;
       setPersonal(isSceneTheme(value) ? value : null);
+      const sidebarKey = preferenceKey('sidebar-color-mode');
+      updateSidebarColorMode(sidebarKey && localStorage.getItem(sidebarKey) === 'selected' ? 'selected' : 'full');
     } catch { /* Storage may be unavailable; the in-memory preference still works. */ }
     setMounted(true);
   }, []);
@@ -41,6 +48,10 @@ export function AppearanceProvider({ children, projectDefault = import.meta.env.
       const key = preferenceKey();
       if (key && (event.key === key || event.key === null)) {
         setPersonal(isSceneTheme(event.newValue) ? event.newValue : null);
+      }
+      const sidebarKey = preferenceKey('sidebar-color-mode');
+      if (sidebarKey && (event.key === sidebarKey || event.key === null)) {
+        updateSidebarColorMode(event.newValue === 'selected' ? 'selected' : 'full');
       }
     };
     window.addEventListener('storage', sync);
@@ -56,8 +67,12 @@ export function AppearanceProvider({ children, projectDefault = import.meta.env.
     setPersonal(null);
     try { const key = preferenceKey(); if (key) localStorage.removeItem(key); } catch { /* Keep the current session usable. */ }
   }, []);
+  const setSidebarColorMode = useCallback((mode: SidebarColorMode) => {
+    updateSidebarColorMode(mode);
+    try { const key = preferenceKey('sidebar-color-mode'); if (key) localStorage.setItem(key, mode); } catch { /* Keep the current session usable. */ }
+  }, []);
   const sceneTheme = resolveSceneTheme(personal, project);
-  const value = useMemo(() => ({ sceneTheme, mounted, isPersonal: personal !== null, setSceneTheme, setProjectDefault: setProject, resetSceneTheme }), [sceneTheme, mounted, personal, setSceneTheme, resetSceneTheme]);
+  const value = useMemo(() => ({ sceneTheme, sidebarColorMode, mounted, isPersonal: personal !== null, setSceneTheme, setSidebarColorMode, setProjectDefault: setProject, resetSceneTheme }), [sceneTheme, sidebarColorMode, mounted, personal, setSceneTheme, setSidebarColorMode, resetSceneTheme]);
   return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
 }
 

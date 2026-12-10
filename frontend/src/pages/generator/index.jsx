@@ -1,3 +1,5 @@
+import { Table, Modal, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -20,29 +22,10 @@ import { toast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Pagination } from '@/components/ui/pagination';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
@@ -684,6 +667,7 @@ export default function GeneratorPage() {
             <CardContent>
               <HistorySection
                 history={history}
+                onRefresh={loadHistory}
                 loading={loading && activeTab === 'history'}
                 pagination={historyPagination}
                 onPageChange={handleHistoryPageChange}
@@ -695,59 +679,51 @@ export default function GeneratorPage() {
       </Tabs>
 
       {/* 审计字段检查对话框 */}
-      <Dialog open={auditDialog.open} onOpenChange={(open) => { if (!open) setAuditDialog(prev => ({ ...prev, open: false })); }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <div className="flex items-center justify-center w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/40">
-                <AlertTriangleIcon className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              </div>
-              审计字段检查
-            </DialogTitle>
-            <DialogDescription className="text-sm">
-              表 <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">{auditDialog.tableName}</code> 缺少 {auditDialog.missingFields.length} 个审计字段，补全后可正常使用代码生成功能。
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-2">
-            <div className="rounded-lg border overflow-hidden">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-muted/50 border-b">
-                    <th className="text-left px-3 py-2 font-medium text-muted-foreground">字段名</th>
-                    <th className="text-left px-3 py-2 font-medium text-muted-foreground">类型</th>
-                    <th className="text-left px-3 py-2 font-medium text-muted-foreground">说明</th>
-                    <th className="text-center px-3 py-2 font-medium text-muted-foreground w-16">状态</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {auditDialog.missingFields.map((f) => (
-                    <tr key={f.name} className="border-b last:border-b-0 bg-amber-50/50 dark:bg-amber-950/20">
-                      <td className="px-3 py-2 font-mono text-xs font-medium">{f.name}</td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground">{f.type}</td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground">{f.comment}</td>
-                      <td className="px-3 py-2 text-center">
-                        <Badge variant="destructive" className="text-[10px] px-1.5 py-0">缺失</Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      <Modal
+        panelRef={connectModalDescription}
+        open={auditDialog.open}
+        onCancel={() => setAuditDialog(prev => ({ ...prev, open: false }))}
+        title={<span className="flex items-center gap-2 text-base">
+          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/40">
+            <AlertTriangleIcon className="w-4 h-4 text-amber-600 dark:text-amber-400" />
           </div>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" size="sm" onClick={() => setAuditDialog(prev => ({ ...prev, open: false }))}>
-              取消
-            </Button>
-            <Button size="sm" onClick={handleAddAuditFields} disabled={auditDialog.adding}>
-              {auditDialog.adding ? (
-                <><RefreshCwIcon className="w-4 h-4 mr-2 animate-spin" />补全中...</>
-              ) : (
-                <><PlusCircleIcon className="w-4 h-4 mr-2" />一键补全</>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          审计字段检查
+            </span>}
+        width={512}
+        centered
+        destroyOnHidden
+        footer={<>
+          <Button variant="outline" size="sm" onClick={() => setAuditDialog(prev => ({ ...prev, open: false }))}>
+            取消
+          </Button>
+          <Button size="sm" onClick={handleAddAuditFields} disabled={auditDialog.adding}>
+            {auditDialog.adding ? (
+              <><RefreshCwIcon className="w-4 h-4 animate-spin" />补全中...</>
+            ) : (
+              <><PlusCircleIcon className="w-4 h-4" />一键补全</>
+            )}
+          </Button>
+        </>}
+      >
+        <p data-modal-description className="mb-4 text-sm text-muted-foreground text-sm">表 <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">{auditDialog.tableName}</code> 缺少 {auditDialog.missingFields.length} 个审计字段，补全后可正常使用代码生成功能。</p>
+        <div className="py-2">
+          <div className="rounded-lg border overflow-hidden">
+            <Table
+              size="small"
+              pagination={false}
+              rowKey="name"
+              dataSource={auditDialog.missingFields}
+              scroll={{ x: 'max-content' }}
+              columns={[
+                { title: '字段名', dataIndex: 'name', className: 'font-mono text-xs font-medium' },
+                { title: '类型', dataIndex: 'type' },
+                { title: '说明', dataIndex: 'comment' },
+                { title: '状态', key: 'status', width: 64, align: 'center', render: () => <Tag variant="outlined" color="error">缺失</Tag> },
+              ]}
+            />
+          </div>
+        </div>
+      </Modal>
 
       <ConfigDialog
         open={configDialogOpen}

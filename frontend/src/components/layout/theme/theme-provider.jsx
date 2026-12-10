@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 
 const ThemeContext = createContext(null);
-const validTheme = (value) => ['light', 'dark', 'system'].includes(value);
+const validTheme = (value) => ['light', 'dark'].includes(value);
 
 export function ThemeProvider({ children, defaultTheme = 'light' }) {
   const [theme, updateTheme] = useState(() => {
@@ -11,7 +11,7 @@ export function ThemeProvider({ children, defaultTheme = 'light' }) {
     } catch { return defaultTheme; }
   });
   const [systemTheme, setSystemTheme] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  const resolvedTheme = theme === 'system' ? systemTheme : theme;
+  const resolvedTheme = theme;
   useEffect(() => {
     const query = window.matchMedia('(prefers-color-scheme: dark)');
     const sync = () => setSystemTheme(query.matches ? 'dark' : 'light');

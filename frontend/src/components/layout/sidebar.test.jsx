@@ -7,6 +7,7 @@ import Sidebar from './sidebar';
 const stableMocks = vi.hoisted(() => ({
   applySystemConfigTheme: vi.fn(),
   logout: vi.fn(),
+  pathname: '/reports/daily',
 }));
 
 beforeAll(() => vi.stubGlobal('React', React));
@@ -28,7 +29,7 @@ vi.mock('react-router-dom', () => ({
 }));
 
 vi.mock('@/lib/navigation', () => ({
-  usePathname: () => '/reports/daily',
+  usePathname: () => stableMocks.pathname,
 }));
 
 vi.mock('@/lib/utils', () => ({
@@ -108,6 +109,21 @@ describe('Sidebar nested menu controls', () => {
   beforeEach(() => {
     stableMocks.applySystemConfigTheme.mockClear();
     stableMocks.logout.mockClear();
+    stableMocks.pathname = '/reports/daily';
+  });
+
+  it('identifies the parent of the current page even when its submenu is closed', async () => {
+    stableMocks.pathname = '/tools/users';
+    render(<Sidebar />);
+
+    const parent = screen.getByRole('button', { name: '展开系统工具' });
+    expect(parent).toHaveAttribute('aria-expanded', 'false');
+    expect(parent).toHaveAttribute('data-sidebar-branch-active', 'true');
+    expect(screen.getByRole('button', { name: '展开报表中心' }).parentElement).not.toHaveAttribute('data-sidebar-branch-active');
+
+    await userEvent.click(parent);
+    expect(screen.getByRole('button', { name: '收起系统工具' })).toHaveAttribute('data-sidebar-branch-active', 'true');
+    expect(screen.getByRole('link', { name: '用户工具' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('uses sibling navigation and named expansion buttons without nested controls', async () => {
@@ -151,9 +167,8 @@ describe('Sidebar nested menu controls', () => {
 
     await interaction.click(screen.getByRole('button', { name: '退出登录' }));
     expect(stableMocks.logout).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: '确认退出登录' })).toBeInTheDocument();
-
-    await interaction.click(within(screen.getByRole('dialog')).getByRole('button', { name: '退出登录' }));
+    const confirmation = screen.getByRole('dialog', { name: '确认退出登录' });
+    await interaction.click(within(confirmation).getByRole('button', { name: '退出登录' }));
     expect(stableMocks.logout).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,7 +1,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Tag } from 'antd';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Loading } from '@/components/ui/loading';
 import { Settings2Icon, CodeIcon, TrashIcon, Trash2Icon } from 'lucide-react';
@@ -56,9 +56,9 @@ export default function ConfigsSection({
               <div className="flex justify-between">
                 <span className="text-muted-foreground">状态：</span>
                 {config.page_config ? (
-                  <Badge className="bg-emerald-500/15 text-emerald-600 text-xs">已生成</Badge>
+                  <Tag variant="outlined" color="success">已生成</Tag>
                 ) : (
-                  <Badge variant="outline" className="text-xs">未生成</Badge>
+                  <Tag variant="outlined">未生成</Tag>
                 )}
               </div>
             </div>
@@ -67,12 +67,12 @@ export default function ConfigsSection({
             <div className="space-y-2">
               <span className="text-xs text-muted-foreground">支持功能：</span>
               <div className="flex flex-wrap gap-1">
-                {config.enable_create && <Badge variant="secondary" className="text-xs">新增</Badge>}
-                {config.enable_update && <Badge variant="secondary" className="text-xs">编辑</Badge>}
-                {config.enable_delete && <Badge variant="secondary" className="text-xs">删除</Badge>}
-                {config.enable_batch_delete && <Badge variant="secondary" className="text-xs">批量删除</Badge>}
-                {config.enable_export && <Badge variant="secondary" className="text-xs">导出</Badge>}
-                {config.enable_import && <Badge variant="secondary" className="text-xs">导入</Badge>}
+                {config.enable_create && <Tag variant="outlined">新增</Tag>}
+                {config.enable_update && <Tag variant="outlined">编辑</Tag>}
+                {config.enable_delete && <Tag variant="outlined">删除</Tag>}
+                {config.enable_batch_delete && <Tag variant="outlined">批量删除</Tag>}
+                {config.enable_export && <Tag variant="outlined">导出</Tag>}
+                {config.enable_import && <Tag variant="outlined">导入</Tag>}
                 {!config.enable_create && !config.enable_update && !config.enable_delete &&
                  !config.enable_batch_delete && !config.enable_export && !config.enable_import && (
                   <span className="text-xs text-muted-foreground">-</span>

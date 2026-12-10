@@ -3,6 +3,7 @@ import { getBasePath } from '@/lib/config/runtime';
 import axios from 'axios';
 import { toast } from '@/components/ui/toast';
 import { getStorageKey } from './storage-key';
+import { clearStartupCache } from './startup-cache';
 import { normalizeRequestError } from './request-error';
 
 let sessionRedirectTimer;
@@ -23,6 +24,7 @@ async function handleRequestError(error, { authenticated }) {
     if (!sessionRedirectTimer) {
       localStorage.removeItem(getStorageKey('token'));
       localStorage.removeItem(getStorageKey('user'));
+      clearStartupCache();
       toast.error(error.userMessage, { id: 'owl-session-expired' });
       sessionRedirectTimer = setTimeout(() => {
         window.location.href = `${getBasePath()}/login`;

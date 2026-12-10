@@ -1,9 +1,10 @@
-
+import { ProTable } from '@ant-design/pro-components/table';
 import { useState, useEffect, useCallback } from 'react';
 import { permissionApi } from '@/lib/api';
-import { Badge } from '@/components/ui/badge';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { DataTable } from '@/components/common/DataTable';
+import { Tag } from 'antd';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { useProTableProps } from '@/components/common/native-table';
 import { PageHeader, PageShell, PageSurface, PageToolbar, PageWorkspace } from '@/components/layout/page-shell';
 import { useListQuery } from '@/lib/hooks/use-list-query';
 
@@ -53,13 +54,13 @@ export default function PermissionsPage() {
   // 操作类型徽章颜色
   const getActionBadge = (action) => {
     const actionMap = {
-      create: { label: '创建', variant: 'default' },
-      read: { label: '查看', variant: 'secondary' },
-      update: { label: '更新', variant: 'outline' },
-      delete: { label: '删除', variant: 'destructive' },
+      create: { label: '创建', color: 'success' },
+      read: { label: '查看', color: 'default' },
+      update: { label: '更新', color: 'default' },
+      delete: { label: '删除', color: 'error' },
     };
-    const config = actionMap[action] || { label: action, variant: 'secondary' };
-    return <Badge variant={config.variant}>{config.label}</Badge>;
+    const config = actionMap[action] || { label: action, color: 'default' };
+    return <Tag variant="outlined" color={config.color}>{config.label}</Tag>;
   };
 
   // 搜索字段配置
@@ -88,7 +89,7 @@ export default function PermissionsPage() {
     {
       key: 'resource',
       label: '资源',
-      render: (value) => <Badge variant="outline">{value}</Badge>
+      render: (value) => <Tag variant="outlined">{value}</Tag>
     },
     {
       key: 'action',
@@ -108,6 +109,16 @@ export default function PermissionsPage() {
     }
   ];
 
+  const tableProps = useProTableProps({
+    onRefresh: fetchPermissions,
+    columns,
+    data: permissions,
+    loading: isLoading,
+    pagination,
+    onPageChange: handlePageChange,
+    onPageSizeChange: handlePageSizeChange,
+  });
+
   return (
     <PageShell>
       <PageHeader
@@ -116,26 +127,16 @@ export default function PermissionsPage() {
       />
       <PageWorkspace>
         <PageToolbar>
-        <SearchFilter
-          variant="toolbar"
-          fields={searchFields}
-          values={searchValues}
-          onChange={setSearchValues}
-          onSearch={handleSearch}
-          onReset={handleReset}
-        />
+        <BetaSchemaForm {...queryFormProps({
+          fields: searchFields,
+          values: searchValues,
+          onChange: setSearchValues,
+          onSearch: handleSearch,
+          onReset: handleReset,
+        })} />
         </PageToolbar>
         <PageSurface className="p-0">
-        <DataTable
-          variant="workspace"
-          columns={columns}
-          data={permissions}
-          loading={isLoading}
-          pagination={pagination}
-          onPageChange={handlePageChange}
-          onPageSizeChange={handlePageSizeChange}
-          actions={() => <div className="h-8"></div>}
-        />
+        <ProTable {...tableProps} />
         </PageSurface>
       </PageWorkspace>
     </PageShell>

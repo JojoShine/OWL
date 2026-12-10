@@ -1,0 +1,74 @@
+.owl-list-table .ant-pro-table-list-toolbar {
+  padding-inline: 16px;
+}
+
+.owl-list-table:fullscreen {
+  background: var(--card);
+  overflow: auto;
+}
+
+.owl-list-table .ant-table :is(.ant-table-thead > tr, .ant-table-tbody > tr:where(.ant-table-row)) > .ant-table-cell:first-child {
+  padding-inline-start: 16px;
+}
+
+.owl-list-table .ant-table :is(.ant-table-thead > tr, .ant-table-tbody > tr:where(.ant-table-row)) > .ant-table-cell:last-child {
+  padding-inline-end: 16px;
+}
+
+.owl-list-table .ant-table-thead > tr:first-child > .ant-table-cell:first-child {
+  border-start-start-radius: 0;
+}
+
+.owl-list-table .ant-table-thead > tr:first-child > .ant-table-cell:last-child {
+  border-start-end-radius: 0;
+}
+
+main .owl-page-list-table .ant-table-container {
+  min-block-size: 256px;
+}
+
+.owl-list-table .ant-table-title {
+  padding: 0;
+}
+
+.owl-list-table .ant-table-pagination.ant-pagination {
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.owl-list-table .ant-pagination-total-text {
+  order: -2;
+}
+
+.owl-list-table .ant-table-pagination:has(> .ant-pagination-options) > .ant-pagination-total-text {
+  margin-inline-end: 12px;
+}
+
+.owl-list-table .ant-pagination-options {
+  order: -1;
+  margin-inline-start: 0;
+  margin-inline-end: auto;
+}
+
+.owl-list-table .ant-pagination-prev .ant-pagination-item-link,
+.owl-list-table .ant-pagination-next .ant-pagination-item-link,
+.owl-list-table .ant-pagination-jump-prev .ant-pagination-item-link,
+.owl-list-table .ant-pagination-jump-next .ant-pagination-item-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  line-height: 1;
+}
+
+.owl-list-table .ant-pagination-item-container {
+  display: flex;
+  align-items: center;
+}
+
+.owl-list-table .owl-single-page :is(.ant-pagination-prev, .ant-pagination-next, .ant-pagination-item) {
+  display: none;
+}

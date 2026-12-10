@@ -11,13 +11,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import TagsInput from '@/components/notification/TagsInput';
 import { PasswordInput } from '@/components/ui/password-input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -111,21 +106,11 @@ describe('neutral UI primitive contract', () => {
     expect(screen.getByRole('tab', { name: '第二项' })).toHaveAttribute('tabindex', '-1');
   });
 
-  it('uses the softened overlay while preserving non-input focus affordances', () => {
+  it('preserves non-input focus affordances', () => {
     render(
       h(
         React.Fragment,
         null,
-        h(
-          Dialog,
-          { open: true },
-          h(
-            DialogContent,
-            null,
-            h(DialogTitle, null, '编辑用户'),
-            h(DialogDescription, null, '更新用户资料。')
-          )
-        ),
         h(Button, null, '保存'),
         h(Checkbox, { 'aria-label': '同意条款' }),
         h(RadioGroup, { defaultValue: 'first' }, h(RadioGroupItem, { value: 'first', 'aria-label': '选项一' })),
@@ -133,10 +118,6 @@ describe('neutral UI primitive contract', () => {
       )
     );
 
-    expect(document.querySelector('.ant-modal-mask')).toHaveClass(
-      'bg-black/35',
-      'backdrop-blur-[1px]'
-    );
     expect(document.querySelector('[data-slot="button"]')).toHaveClass(
       'duration-150',
       'active:translate-y-px',
@@ -165,6 +146,15 @@ describe('neutral UI primitive contract', () => {
     expect(screen.getByText('信息')).toHaveClass('bg-blue-50');
     expect(screen.getByText('危险')).toHaveClass('bg-destructive');
     expect(screen.getByText('中性')).toHaveClass('bg-muted');
+  });
+
+  it('removes an editable tag through the native Tag close control', async () => {
+    const onChange = vi.fn();
+    render(h(TagsInput, { value: ['接口', '监控'], onChange }));
+
+    expect(screen.getByText('接口').closest('.ant-tag')).toHaveClass('ant-tag-outlined');
+    await userEvent.click(screen.getByRole('button', { name: '移除标签 接口' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(['监控']);
   });
 
   it('shows strength as a labelled meter and clears it with the input', async () => {

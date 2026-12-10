@@ -1,18 +1,11 @@
-
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { useCallback, useEffect, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toDateTimeLocalString, fromDateTimeLocalString, formatDateTime } from '@/lib/utils/date';
 import { maskByType } from '@/lib/utils/mask';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -451,44 +444,48 @@ export function DynamicForm({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 ${formFields.length > 10 ? 'max-w-4xl' : 'max-w-3xl'}`}>
-        <DialogHeader className="shrink-0 border-b px-6 py-5">
-          <DialogTitle>{title || (isView ? '查看' : isEdit ? '编辑' : '新增')}</DialogTitle>
-          <DialogDescription>{description || ' '}</DialogDescription>
-        </DialogHeader>
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      title={title || (isView ? '查看' : isEdit ? '编辑' : '新增')}
+      width={formFields.length > 10 ? 896 : 768}
+      centered
+      destroyOnHidden
+      styles={{ body: { maxHeight: 'calc(85vh - 112px)', overflowY: 'auto' } }}
+      footer={null}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">{description || ' '}</p>
+      <form onSubmit={handleSubmit(handleFormSubmit)} className="flex min-h-0 flex-1 flex-col">
+        <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-6 py-5 md:grid-cols-2">
+          {formFields.map((field) => renderFormField(field))}
+        </div>
 
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="flex min-h-0 flex-1 flex-col">
-          <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-6 py-5 md:grid-cols-2">
-            {formFields.map((field) => renderFormField(field))}
-          </div>
-
-          <DialogFooter className="shrink-0 border-t bg-muted/30 px-6 py-4">
-            {!isView ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => onOpenChange?.(false)}
-                  disabled={isSubmitting}
-                >
-                  取消
-                </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? '提交中...' : isEdit ? '保存' : '创建'}
-                </Button>
-              </>
-            ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 border-t bg-muted/30 px-6 py-4">
+          {!isView ? (
+            <>
               <Button
                 type="button"
+                variant="outline"
                 onClick={() => onOpenChange?.(false)}
+                disabled={isSubmitting}
               >
-                关闭
+                取消
               </Button>
-            )}
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? '提交中...' : isEdit ? '保存' : '创建'}
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              onClick={() => onOpenChange?.(false)}
+            >
+              关闭
+            </Button>
+          )}
+        </div>
+      </form>
+    </Modal>
   );
 }

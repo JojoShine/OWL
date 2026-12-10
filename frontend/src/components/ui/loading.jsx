@@ -1,6 +1,8 @@
 
-import React from 'react';
+import { Spin } from 'antd';
 import { cn } from '@/lib/utils';
+
+const sizes = { sm: 'small', md: 'medium', lg: 'large' };
 
 /**
  * 统一的 Loading 组件
@@ -18,36 +20,24 @@ export function Loading({
   className = '',
   fullHeight = false,
 }) {
-  const sizeClasses = {
-    sm: 'h-6 w-6',
-    md: 'h-10 w-10',
-    lg: 'h-14 w-14',
-  };
-
-  const textSizeClasses = {
-    sm: 'text-xs',
-    md: 'text-sm',
-    lg: 'text-base',
-  };
-
   const heightClass = fullHeight ? 'h-64 md:h-96 lg:h-[500px]' : '';
   const isCompact = size === 'sm';
 
   return (
     <div
-      role="status"
-      aria-live="polite"
-      className={cn('flex items-center justify-center text-muted-foreground', heightClass, className)}
+      className={cn('flex items-center justify-center', heightClass, className)}
     >
-      <div className={cn('flex items-center', isCompact ? 'gap-2' : 'flex-col gap-3')}>
-        <span className={cn(
-          'inline-flex shrink-0 animate-spin rounded-full border-2 border-muted-foreground/20 border-t-muted-foreground/70 motion-reduce:animate-none',
-          sizeClasses[size]
-        )} />
-        {text ? (
-          <span className={cn('font-normal tracking-wide text-muted-foreground/70', textSizeClasses[size])}>{text}</span>
-        ) : null}
-      </div>
+      <Spin
+        role="status"
+        size={sizes[size]}
+        description={text}
+        className="motion-reduce:[&_*]:animate-none!"
+        classNames={{ description: cn('text-muted-foreground', isCompact && 'text-xs') }}
+        styles={{ section: {
+          display: 'inline-flex', alignItems: 'center',
+          flexDirection: isCompact ? 'row' : 'column', gap: isCompact ? 8 : 12,
+        } }}
+      />
     </div>
   );
 }

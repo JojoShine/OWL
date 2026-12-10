@@ -9,7 +9,7 @@ const isLocalPath = (path) => path?.startsWith('/') && !path.startsWith('//');
 
 function findTrail(menus, pathname, parents = []) {
   for (const menu of menus) {
-    const trail = [...parents, { title: menu.name, path: isLocalPath(menu.path) ? normalize(menu.path) : undefined }];
+    const trail = [...parents, { title: menu.name, icon: menu.icon, path: isLocalPath(menu.path) ? normalize(menu.path) : undefined }];
     const child = findTrail(menu.children || [], pathname, trail);
     if (child) return child;
     if (isLocalPath(menu.path) && normalize(menu.path) === pathname) return trail;

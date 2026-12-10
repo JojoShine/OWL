@@ -1,16 +1,10 @@
+import { Checkbox, Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,7 +19,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loading } from '@/components/ui/loading';
 import { EmptyState } from '@/components/ui/empty-state';
 import { roleApi, permissionApi, menuApi } from '@/lib/api';
-import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from '@/components/ui/toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { roleSchema } from '@/lib/schemas';
@@ -191,19 +184,15 @@ export default function RoleFormDialog({ open, onOpenChange, role, onSuccess }) 
   const renderMenuTree = (menuList, level = 0) => {
     return menuList.map((menu) => (
       <div key={menu.id} style={{ marginLeft: `${level * 20}px` }}>
-        <div className="flex items-center space-x-2 py-2">
-          <Checkbox
-            id={`menu-${menu.id}`}
-            checked={selectedMenus.includes(menu.id)}
-            onCheckedChange={() => handleMenuChange(menu.id)}
-          />
-          <label
-            htmlFor={`menu-${menu.id}`}
-            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-          >
-            {menu.name} {menu.path && <span className="text-muted-foreground text-xs">({menu.path})</span>}
-          </label>
-        </div>
+        <Checkbox
+          id={`menu-${menu.id}`}
+          className="font-medium"
+          style={{ paddingBlock: 8, paddingInline: 4 }}
+          checked={selectedMenus.includes(menu.id)}
+          onChange={() => handleMenuChange(menu.id)}
+        >
+          {menu.name} {menu.path && <span className="text-muted-foreground text-xs">({menu.path})</span>}
+        </Checkbox>
         {menu.children && menu.children.length > 0 && renderMenuTree(menu.children, level + 1)}
       </div>
     ));
@@ -223,172 +212,169 @@ export default function RoleFormDialog({ open, onOpenChange, role, onSuccess }) 
     : permissions; // 如果已经是对象，直接使用
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? '编辑角色' : '新增角色'}</DialogTitle>
-          <DialogDescription>
-            {isEdit ? '修改角色信息、权限和菜单' : '填写新角色信息并分配权限和菜单'}
-          </DialogDescription>
-        </DialogHeader>
+    <Modal
+      panelRef={connectModalDescription}
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      title={isEdit ? '编辑角色' : '新增角色'}
+      width={768}
+      centered
+      destroyOnHidden
+      styles={{ body: { maxHeight: 'calc(85vh - 112px)', overflowY: 'auto' } }}
+      footer={null}
+    >
+      <p data-modal-description className="mb-4 text-sm text-muted-foreground">{isEdit ? '修改角色信息、权限和菜单' : '填写新角色信息并分配权限和菜单'}</p>
+      {isLoadingData ? (
+        <Loading size="md" variant="spinner" text="加载角色数据..." />
+      ) : (
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <Tabs defaultValue="basic" className="w-full">
+          <TabsList stretch>
+            <TabsTrigger value="basic">基本信息</TabsTrigger>
+            <TabsTrigger value="permissions">权限配置</TabsTrigger>
+            <TabsTrigger value="menus">菜单配置</TabsTrigger>
+          </TabsList>
 
-        {isLoadingData ? (
-          <Loading size="md" variant="spinner" text="加载角色数据..." />
-        ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <Tabs defaultValue="basic" className="w-full">
-            <TabsList stretch>
-              <TabsTrigger value="basic">基本信息</TabsTrigger>
-              <TabsTrigger value="permissions">权限配置</TabsTrigger>
-              <TabsTrigger value="menus">菜单配置</TabsTrigger>
-            </TabsList>
+          {/* 基本信息 */}
+          <TabsContent value="basic" className="space-y-4 mt-4">
+            {/* 角色名称 */}
+            <div className="space-y-2">
+              <Label htmlFor="name">
+                角色名称 <span className="text-destructive">*</span>
+              </Label>
+              <Controller name={'name'} control={control} render={({ field: controlledField }) => (
+                <Input
+                  id="name"
+                  {...controlledField} value={controlledField.value ?? ""}
+                  placeholder="请输入角色名称"
+                />
+              )} />
+              {errors.name && (
+                <p className="text-sm text-red-500">{errors.name.message}</p>
+              )}
+            </div>
 
-            {/* 基本信息 */}
-            <TabsContent value="basic" className="space-y-4 mt-4">
-              {/* 角色名称 */}
-              <div className="space-y-2">
-                <Label htmlFor="name">
-                  角色名称 <span className="text-destructive">*</span>
-                </Label>
-                <Controller name={'name'} control={control} render={({ field: controlledField }) => (
-                  <Input
-                    id="name"
-                    {...controlledField} value={controlledField.value ?? ""}
-                    placeholder="请输入角色名称"
-                  />
-                )} />
-                {errors.name && (
-                  <p className="text-sm text-red-500">{errors.name.message}</p>
-                )}
-              </div>
+            {/* 角色代码 */}
+            <div className="space-y-2">
+              <Label htmlFor="code">
+                角色代码 <span className="text-destructive">*</span>
+              </Label>
+              <Controller name={'code'} control={control} render={({ field: controlledField }) => (
+                <Input
+                  id="code"
+                  {...controlledField} value={controlledField.value ?? ""}
+                  placeholder="请输入角色代码（英文）"
+                  disabled={isEdit}
+                />
+              )} />
+              {errors.code && (
+                <p className="text-sm text-red-500">{errors.code.message}</p>
+              )}
+            </div>
 
-              {/* 角色代码 */}
-              <div className="space-y-2">
-                <Label htmlFor="code">
-                  角色代码 <span className="text-destructive">*</span>
-                </Label>
-                <Controller name={'code'} control={control} render={({ field: controlledField }) => (
-                  <Input
-                    id="code"
-                    {...controlledField} value={controlledField.value ?? ""}
-                    placeholder="请输入角色代码（英文）"
-                    disabled={isEdit}
-                  />
-                )} />
-                {errors.code && (
-                  <p className="text-sm text-red-500">{errors.code.message}</p>
-                )}
-              </div>
+            {/* 描述 */}
+            <div className="space-y-2">
+              <Label htmlFor="description">描述</Label>
+              <Controller name={'description'} control={control} render={({ field: controlledField }) => (
+                <Input
+                  id="description"
+                  {...controlledField} value={controlledField.value ?? ""}
+                  placeholder="请输入角色描述"
+                />
+              )} />
+            </div>
 
-              {/* 描述 */}
-              <div className="space-y-2">
-                <Label htmlFor="description">描述</Label>
-                <Controller name={'description'} control={control} render={({ field: controlledField }) => (
-                  <Input
-                    id="description"
-                    {...controlledField} value={controlledField.value ?? ""}
-                    placeholder="请输入角色描述"
-                  />
-                )} />
-              </div>
+            {/* 状态 */}
+            <div className="space-y-2">
+              <Label>状态</Label>
+              <Select
+                value={statusValue}
+                onValueChange={(value) => setValue('status', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="选择状态" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">启用</SelectItem>
+                  <SelectItem value="inactive">禁用</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-              {/* 状态 */}
-              <div className="space-y-2">
-                <Label>状态</Label>
-                <Select
-                  value={statusValue}
-                  onValueChange={(value) => setValue('status', value)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="选择状态" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">启用</SelectItem>
-                    <SelectItem value="inactive">禁用</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            {/* 排序 */}
+            <div className="space-y-2">
+              <Label htmlFor="sort">排序</Label>
+              <Controller name={'sort'} control={control} render={({ field: controlledField }) => (
+                <Input
+                  id="sort"
+                  type="number"
+                  {...controlledField} value={Number.isNaN(controlledField.value) ? "" : controlledField.value ?? ""} onChange={(event) => controlledField.onChange(event.target.value === "" ? NaN : Number(event.target.value))}
+                  placeholder="数字越小越靠前"
+                />
+              )} />
+            </div>
+          </TabsContent>
 
-              {/* 排序 */}
-              <div className="space-y-2">
-                <Label htmlFor="sort">排序</Label>
-                <Controller name={'sort'} control={control} render={({ field: controlledField }) => (
-                  <Input
-                    id="sort"
-                    type="number"
-                    {...controlledField} value={Number.isNaN(controlledField.value) ? "" : controlledField.value ?? ""} onChange={(event) => controlledField.onChange(event.target.value === "" ? NaN : Number(event.target.value))}
-                    placeholder="数字越小越靠前"
-                  />
-                )} />
-              </div>
-            </TabsContent>
-
-            {/* 权限配置 */}
-            <TabsContent value="permissions" className="mt-4">
-              <ScrollArea className="h-[400px] pr-4">
-                {Object.keys(groupedPermissions).length === 0 ? (
-                  <EmptyState title="暂无权限" compact />
-                ) : (
-                  <div className="space-y-6">
-                    {Object.entries(groupedPermissions).map(([category, perms]) => (
-                      <div key={category} className="space-y-3">
-                        <h4 className="font-medium text-sm text-primary">{category}</h4>
-                        <div className="grid grid-cols-2 gap-3">
-                          {perms.map((permission) => (
-                            <div key={permission.id} className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`perm-${permission.id}`}
-                                checked={selectedPermissions.includes(permission.id)}
-                                onCheckedChange={() => handlePermissionChange(permission.id)}
-                              />
-                              <label
-                                htmlFor={`perm-${permission.id}`}
-                                className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-                              >
-                                {permission.name}
-                                <span className="text-muted-foreground text-xs ml-1">
-                                  ({permission.code})
-                                </span>
-                              </label>
-                            </div>
-                          ))}
-                        </div>
+          {/* 权限配置 */}
+          <TabsContent value="permissions" className="mt-4">
+            <ScrollArea className="h-[400px] pr-4">
+              {Object.keys(groupedPermissions).length === 0 ? (
+                <EmptyState title="暂无权限" compact />
+              ) : (
+                <div className="space-y-6">
+                  {Object.entries(groupedPermissions).map(([category, perms]) => (
+                    <div key={category} className="space-y-3">
+                      <h4 className="font-medium text-sm text-primary">{category}</h4>
+                      <div className="grid grid-cols-2 gap-3">
+                        {perms.map((permission) => (
+                          <Checkbox
+                            key={permission.id}
+                            id={`perm-${permission.id}`}
+                            className="min-w-0"
+                            style={{ paddingInline: 4 }}
+                            checked={selectedPermissions.includes(permission.id)}
+                            onChange={() => handlePermissionChange(permission.id)}
+                          >
+                            {permission.name}
+                            <span className="ms-1 text-xs text-muted-foreground">({permission.code})</span>
+                          </Checkbox>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                )}
-              </ScrollArea>
-            </TabsContent>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </TabsContent>
 
-            {/* 菜单配置 */}
-            <TabsContent value="menus" className="mt-4">
-              <ScrollArea className="h-[400px] pr-4">
-                {menus.length === 0 ? (
-                  <EmptyState title="暂无菜单" compact />
-                ) : (
-                  <div className="space-y-2">
-                    {renderMenuTree(menus)}
-                  </div>
-                )}
-              </ScrollArea>
-            </TabsContent>
-          </Tabs>
+          {/* 菜单配置 */}
+          <TabsContent value="menus" className="mt-4">
+            <ScrollArea className="h-[400px] pr-4">
+              {menus.length === 0 ? (
+                <EmptyState title="暂无菜单" compact />
+              ) : (
+                <div className="space-y-2">
+                  {renderMenuTree(menus)}
+                </div>
+              )}
+            </ScrollArea>
+          </TabsContent>
+        </Tabs>
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? '保存中...' : '保存'}
-            </Button>
-          </DialogFooter>
-        </form>
-        )}
-      </DialogContent>
-    </Dialog>
+        <div className="flex flex-wrap items-center justify-end gap-2 mt-4">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            取消
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? '保存中...' : '保存'}
+          </Button>
+        </div>
+      </form>
+      )}
+    </Modal>
   );
 }

@@ -1,0 +1,48 @@
+.owl-log-table {
+  container: owl-log-table / inline-size;
+}
+
+.owl-log-table .ant-table-pagination.owl-log-pagination {
+  /* Reserve slots for both arrows, five page numbers and two jump controls. */
+  --owl-log-page-slot: calc(var(--ant-pagination-item-size-actual, 27px) + 11px);
+
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, var(--owl-log-page-slot)));
+  justify-content: end;
+  justify-items: center;
+}
+
+.owl-log-pagination.ant-pagination > li {
+  grid-row: 2;
+  margin-inline: 0;
+}
+
+.owl-log-pagination > .ant-pagination-prev { grid-column: 1; }
+.owl-log-pagination > .ant-pagination-next { grid-column: 9; }
+
+.owl-log-pagination.ant-pagination > .ant-pagination-total-text {
+  grid-area: 1 / 1 / 2 / span 4;
+  justify-self: start;
+}
+
+.owl-log-pagination.ant-pagination > .ant-pagination-options {
+  grid-area: 1 / 5 / 2 / span 5;
+  justify-self: start;
+}
+
+@container owl-log-table (min-width: 600px) {
+  .owl-log-table .ant-table-pagination.owl-log-pagination {
+    grid-template-columns: max-content max-content minmax(0, 1fr) repeat(9, var(--owl-log-page-slot));
+  }
+
+  .owl-log-pagination::before {
+    content: '';
+    grid-area: 1 / 3;
+  }
+
+  .owl-log-pagination.ant-pagination > li { grid-row: 1; }
+  .owl-log-pagination.ant-pagination > .ant-pagination-total-text { grid-column: 1; }
+  .owl-log-pagination.ant-pagination > .ant-pagination-options { grid-column: 2; }
+  .owl-log-pagination > .ant-pagination-prev { grid-column: 4; }
+  .owl-log-pagination > .ant-pagination-next { grid-column: 12; }
+}

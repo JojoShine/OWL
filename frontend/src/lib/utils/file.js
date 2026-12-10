@@ -192,19 +192,19 @@ export function getFileCategory(filename, mimeType) {
  * 获取文件类型标签颜色
  * @param {string} filename - 文件名
  * @param {string} mimeType - MIME 类型
- * @returns {string} - Tailwind CSS 类名
+ * @returns {string} - Ant Design Tag 预设色
  */
 export function getFileCategoryColor(filename, mimeType) {
   const category = getFileCategory(filename, mimeType);
 
   const colorMap = {
-    image: 'bg-green-100 text-green-800 border-green-200',
-    video: 'bg-purple-100 text-purple-800 border-purple-200',
-    audio: 'bg-pink-100 text-pink-800 border-pink-200',
-    document: 'bg-blue-100 text-blue-800 border-blue-200',
-    archive: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-    code: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-    other: 'bg-gray-100 text-gray-800 border-gray-200',
+    image: 'green',
+    video: 'purple',
+    audio: 'magenta',
+    document: 'blue',
+    archive: 'gold',
+    code: 'geekblue',
+    other: 'default',
   };
 
   return colorMap[category] || colorMap.other;

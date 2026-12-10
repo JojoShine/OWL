@@ -15,26 +15,15 @@ it('persists explicit preference and updates document color scheme', () => {
   expect(document.documentElement.style.colorScheme).toBe('dark');
   expect(localStorage.getItem('theme')).toBe('dark');
 });
-it('follows system changes only when system is selected and syncs other tabs', () => {
-  let listener;
-  const original = window.matchMedia;
-  const query = { matches: false, addEventListener: vi.fn((_, callback) => { listener = callback; }), removeEventListener: vi.fn() };
-  window.matchMedia = () => query;
+it('treats saved system mode as light and only restores explicit dark', () => {
+  localStorage.setItem('theme', 'system');
   const view = render(<ThemeProvider><Probe /></ThemeProvider>);
+  expect(screen.getByText('light:light')).toBeInTheDocument();
   fireEvent(window, new StorageEvent('storage', { key: 'theme', newValue: 'dark' }));
   expect(screen.getByText('dark:dark')).toBeInTheDocument();
-  fireEvent.click(screen.getByText('系统'));
-  expect(screen.getByText('system:light')).toBeInTheDocument();
-  query.matches = true;
-  act(() => listener());
-  expect(screen.getByText('system:dark')).toBeInTheDocument();
-  fireEvent.click(screen.getByText('深色'));
-  query.matches = false;
-  act(() => listener());
-  expect(document.documentElement).toHaveClass('dark');
+  fireEvent(window, new StorageEvent('storage', { key: 'theme', newValue: 'system' }));
+  expect(screen.getByText('light:light')).toBeInTheDocument();
   view.unmount();
-  expect(query.removeEventListener).toHaveBeenCalled();
-  window.matchMedia = original;
 });
 it('defaults to light even when the system is dark', () => {
   const original = window.matchMedia;

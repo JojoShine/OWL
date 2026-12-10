@@ -1,16 +1,17 @@
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useEffect, useMemo } from 'react';
 import { departmentApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Loading } from '@/components/ui/loading';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Plus } from 'lucide-react';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { TreeView } from '@/components/common/TreeView';
-import { DepartmentTreeNode } from '@/components/common/TreeNodeRenderers';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { HierarchyViews } from '@/components/common/HierarchyViews';
+import { DepartmentTreeNode, HierarchyNodeActions, hierarchyStatusTag } from '@/components/common/TreeNodeRenderers';
 import DepartmentFormDialog from '@/components/departments/department-form-dialog';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { usePermission } from '@/lib/hooks/usePermission';
 import { useListQuery } from '@/lib/hooks/use-list-query';
@@ -20,6 +21,16 @@ const INITIAL_SEARCH_VALUES = {
   keyword: '',
   status: 'all',
 };
+
+const departmentColumns = [
+  { key: 'name', label: '部门名称', cellClassName: 'font-medium' },
+  { key: 'parentName', label: '上级部门', render: (name) => name || '-' },
+  { key: 'code', label: '部门代码', render: (code) => code ? <code>{code}</code> : '-' },
+  { key: 'leader', label: '负责人', render: (leader) => leader?.real_name || leader?.username || '-' },
+  { key: 'description', label: '描述', width: 220, ellipsis: true },
+  { key: 'status', label: '状态', render: hierarchyStatusTag },
+  { key: 'sort', label: '排序', width: 60 },
+];
 
 export default function DepartmentsPage() {
   const { canCreate, canUpdate, canDelete } = usePermission();
@@ -131,16 +142,15 @@ export default function DepartmentsPage() {
     }
   };
 
-  // 切换展开/收起
-  const toggleExpanded = (departmentId) => {
-    const newExpanded = new Set(expandedDepartments);
-    if (newExpanded.has(departmentId)) {
-      newExpanded.delete(departmentId);
-    } else {
-      newExpanded.add(departmentId);
-    }
-    setExpandedDepartments(newExpanded);
+  const actionProps = {
+    onAddChild: canCreate('department') ? handleAdd : undefined,
+    onEdit: canUpdate('department') ? handleEdit : undefined,
+    onDelete: canDelete('department') ? handleDelete : undefined,
   };
+  const renderActions = Object.values(actionProps).some(Boolean)
+    ? (node) => <HierarchyNodeActions node={node} childLabel="子部门" {...actionProps} />
+    : undefined;
+  const searching = appliedFilters.keyword || appliedFilters.status !== 'all';
 
   // 搜索字段配置
   const searchFields = [
@@ -153,6 +163,7 @@ export default function DepartmentsPage() {
       type: 'select',
       name: 'status',
       placeholder: '选择状态',
+      preserveAllValue: true,
       options: [
         { label: '全部状态', value: 'all' },
         { label: '启用', value: 'active' },
@@ -201,90 +212,53 @@ export default function DepartmentsPage() {
       />
       <PageWorkspace>
         <PageToolbar>
-        <SearchFilter
-          variant="toolbar"
-          fields={searchFields}
-          values={searchValues}
-          onChange={setSearchValues}
-          onSearch={handleSearch}
-          onReset={handleReset}
-        />
+          <BetaSchemaForm {...queryFormProps({
+            fields: searchFields,
+            values: searchValues,
+            onChange: setSearchValues,
+            onSearch: handleSearch,
+            onReset: handleReset,
+          })} />
         </PageToolbar>
-        <PageSurface className="p-5 lg:p-3">
-        <div className="grid grid-cols-2 items-center gap-4 border-b pb-5 text-center text-sm md:grid-cols-4">
-          <div>
-            <p className="text-muted-foreground">部门总数</p>
-            <p className="text-xl font-semibold tabular-nums">{countDepartments(departments)}</p>
+        <PageSurface className="p-0">
+          <div className="grid grid-cols-2 items-center gap-4 border-b px-4 py-3 text-center text-sm md:grid-cols-4">
+            <div>
+              <p className="text-muted-foreground">部门总数</p>
+              <p className="text-xl font-semibold tabular-nums">{countDepartments(departments)}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">一级部门</p>
+              <p className="text-xl font-semibold tabular-nums">{departments.length}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">启用部门</p>
+              <p className="text-xl font-semibold tabular-nums">{countActiveDepartments(departments)}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">禁用部门</p>
+              <p className="text-xl font-semibold tabular-nums">{countDepartments(departments) - countActiveDepartments(departments)}</p>
+            </div>
           </div>
-          <div>
-            <p className="text-muted-foreground">一级部门</p>
-            <p className="text-xl font-semibold tabular-nums">{departments.length}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">启用部门</p>
-            <p className="text-xl font-semibold tabular-nums">{countActiveDepartments(departments)}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">禁用部门</p>
-            <p className="text-xl font-semibold tabular-nums">{countDepartments(departments) - countActiveDepartments(departments)}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 py-4">
-          <Button
-            onClick={() => {
-              const getAllIds = (deptList) => {
-                let ids = [];
-                deptList.forEach(dept => {
-                  ids.push(dept.id);
-                  if (dept.children && dept.children.length > 0) {
-                    ids = ids.concat(getAllIds(dept.children));
-                  }
-                });
-                return ids;
-              };
-              setExpandedDepartments(new Set(getAllIds(departments)));
-            }}
-            variant="outline"
-          >
-            全部展开
-          </Button>
-          <Button onClick={() => setExpandedDepartments(new Set())} variant="outline">
-            全部收起
-          </Button>
-        </div>
-        {isLoading ? (
-          <div className="py-6">
-            <Loading size="md" variant="pulse" />
-          </div>
-        ) : filteredDepartments.length === 0 ? (
-          <EmptyState
-            title={appliedFilters.keyword || appliedFilters.status !== 'all' ? '未找到匹配的部门' : '暂无部门'}
-            description={appliedFilters.keyword || appliedFilters.status !== 'all' ? '请调整检索条件后重试' : '创建部门后会显示在这里'}
-            action={canCreate('department') ? (
-              <Button onClick={() => handleAdd()} variant="outline">
-                <Plus className="h-4 w-4 mr-2" />
-                创建第一个部门
-              </Button>
-            ) : null}
-          />
-        ) : (
-          <TreeView
+          <HierarchyViews
             data={filteredDepartments}
-            renderNode={(node) => (
-              <DepartmentTreeNode
-                node={node}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onAddChild={handleAdd}
-                canCreate={canCreate('department')}
-                canUpdate={canUpdate('department')}
-                canDelete={canDelete('department')}
-              />
-            )}
-            onToggleExpand={toggleExpanded}
+            onRefresh={fetchDepartments}
+            columns={departmentColumns}
+            actions={renderActions}
+            renderNode={(node, actions) => <DepartmentTreeNode node={node} actions={actions} />}
+            loading={isLoading}
             expandedIds={expandedDepartments}
+            onExpandedIdsChange={setExpandedDepartments}
+            empty={<EmptyState
+              title={searching ? '未找到匹配的部门' : '暂无部门'}
+              description={searching ? '请调整检索条件后重试' : '创建部门后会显示在这里'}
+              action={canCreate('department') ? (
+                <Button onClick={() => handleAdd()} variant="outline">
+                  <Plus className="h-4 w-4 mr-2" />
+                  创建第一个部门
+                </Button>
+              ) : null}
+            />}
           />
-        )}
         </PageSurface>
       </PageWorkspace>
 
@@ -297,20 +271,23 @@ export default function DepartmentsPage() {
       />
 
       {/* 确认删除对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={confirmDialogOpen}
-        onOpenChange={setConfirmDialogOpen}
-        onConfirm={handleConfirmDelete}
         title="确认删除部门"
-        description={
-          departmentToDelete
-            ? `确定要删除部门 "${departmentToDelete.name}" 吗？如果有子部门也会一起删除。此操作无法撤销。`
-            : ''
-        }
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setConfirmDialogOpen(false)}
+        onOk={() => { handleConfirmDelete(); setConfirmDialogOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{departmentToDelete
+            ? `确定要删除部门 "${departmentToDelete.name}" 吗？如果有子部门也会一起删除。此操作无法撤销。`
+            : ''}</p>
+      </Modal>
     </PageShell>
   );
 }

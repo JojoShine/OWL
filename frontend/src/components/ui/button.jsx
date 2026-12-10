@@ -11,7 +11,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "",
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
         outline:
@@ -50,9 +50,9 @@ function Button({ className, variant = "default", size = "default", asChild = fa
   if (asChild && React.isValidElement(children)) {
     const { to, href, children: content, ...childProps } = children.props;
     const LinkButton = to !== undefined ? RouterButton : AntButton;
-    return <LinkButton to={to} {...shared} {...childProps} className={cn(shared.className, childProps.className)} type={antType} danger={variant === "destructive"} href={href}>{content}</LinkButton>;
+    return <LinkButton to={to} {...shared} {...childProps} className={cn(shared.className, childProps.className)} type={antType} danger={variant === "destructive"} href={href}><span className="owl-button-content">{content}</span></LinkButton>;
   }
-  return <AntButton {...shared} type={antType} htmlType={type} danger={variant === "destructive"}>{children}</AntButton>;
+  return <AntButton {...shared} type={antType} htmlType={type} danger={variant === "destructive"}><span className="owl-button-content">{children}</span></AntButton>;
 }
 
 export { Button, buttonVariants }

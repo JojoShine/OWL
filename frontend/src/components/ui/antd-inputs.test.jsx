@@ -10,7 +10,6 @@ import { Button } from './button';
 import { MemoryRouter, Link, useLocation } from 'react-router-dom';
 import { DatePicker } from './date-picker';
 import { DateTimePicker } from './date-time-picker';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from './table';
 describe('Ant Design input compatibility', () => {
   it('uses Ant inputs while forwarding native input changes', () => {
     const change = vi.fn(); render(<Input aria-label="Name" onChange={change} />);
@@ -66,15 +65,7 @@ describe('Ant Design data control compatibility', () => {
     render(<DateTimePicker value="2026-10-05 15:30:00" />);
     expect(screen.getByDisplayValue('2026-10-05 15:30')).toBeInTheDocument();
   });
-  it('preserves compound table content, column spans and row actions', () => {
-    const click = vi.fn();
-    render(<Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Role</TableHead></TableRow></TableHeader><TableBody><TableRow onClick={click}><TableCell colSpan={2}>Alice</TableCell></TableRow></TableBody></Table>);
-    expect(screen.getByRole('table').closest('.ant-table')).not.toBeNull();
-    expect(screen.getAllByRole('columnheader')).toHaveLength(2);
-    const cell = screen.getByRole('cell', { name: 'Alice' });
-    expect(cell).toHaveAttribute('colspan', '2');
-    fireEvent.click(cell); expect(click).toHaveBeenCalledOnce();
-  });
+
 });
 
 it('preserves client-side navigation for asChild router links', () => {

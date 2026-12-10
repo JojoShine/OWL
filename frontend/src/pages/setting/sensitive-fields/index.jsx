@@ -1,15 +1,17 @@
+import { ProTable } from '@ant-design/pro-components/table';
+import { Button as AntButton, Modal, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useEffect, useCallback } from 'react';
 import { sensitiveFieldApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Plus, Edit, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import SensitiveFieldFormDialog from '@/components/sensitive-fields/sensitive-field-form-dialog';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { DataTable } from '@/components/common/DataTable';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { useProTableProps } from '@/components/common/native-table';
 import { usePermission } from '@/lib/hooks/usePermission';
 import { PageHeader, PageShell, PageSurface, PageToolbar, PageWorkspace } from '@/components/layout/page-shell';
 import { useListQuery } from '@/lib/hooks/use-list-query';
@@ -102,9 +104,9 @@ export default function SensitiveFieldsPage() {
   // 状态徽章颜色
   const getStatusBadge = (isActive) => {
     return isActive ? (
-      <Badge variant="default">启用</Badge>
+      <Tag variant="outlined" color="success">启用</Tag>
     ) : (
-      <Badge variant="secondary">禁用</Badge>
+      <Tag variant="outlined">禁用</Tag>
     );
   };
 
@@ -174,9 +176,9 @@ export default function SensitiveFieldsPage() {
           return (
             <div className="flex flex-wrap gap-1">
               {tables.map((table, index) => (
-                <Badge key={index} variant="outline" className="text-xs">
+                <Tag variant="outlined" key={index}>
                   {table}
-                </Badge>
+                </Tag>
               ))}
             </div>
           );
@@ -206,6 +208,26 @@ export default function SensitiveFieldsPage() {
     }
   ];
 
+  const tableProps = useProTableProps({
+    onRefresh: fetchFields,
+    columns,
+    data: fields,
+    loading: isLoading,
+    pagination,
+    onPageChange: handlePageChange,
+    onPageSizeChange: handlePageSizeChange,
+    actions: (field) => (
+      <>
+        {canUpdate('sensitive_field') && (
+          <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleEdit(field)}>编辑</AntButton>
+        )}
+        {canDelete('sensitive_field') && (
+          <AntButton type="link" danger size="small" autoInsertSpace={false} onClick={() => handleDelete(field)}>删除</AntButton>
+        )}
+      </>
+    ),
+  });
+
   return (
     <PageShell>
       <PageHeader
@@ -222,47 +244,16 @@ export default function SensitiveFieldsPage() {
       />
       <PageWorkspace>
         <PageToolbar>
-        <SearchFilter
-          variant="toolbar"
-          fields={searchFields}
-          values={searchValues}
-          onChange={setSearchValues}
-          onSearch={handleSearch}
-          onReset={handleReset}
-        />
+        <BetaSchemaForm {...queryFormProps({
+          fields: searchFields,
+          values: searchValues,
+          onChange: setSearchValues,
+          onSearch: handleSearch,
+          onReset: handleReset,
+        })} />
         </PageToolbar>
         <PageSurface className="p-0">
-        <DataTable
-          variant="workspace"
-          columns={columns}
-          data={fields}
-          loading={isLoading}
-          pagination={pagination}
-          onPageChange={handlePageChange}
-          onPageSizeChange={handlePageSizeChange}
-          actions={(field) => (
-            <>
-              {canUpdate('sensitive_field') && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleEdit(field)}
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
-              )}
-              {canDelete('sensitive_field') && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDelete(field)}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              )}
-            </>
-          )}
-        />
+        <ProTable {...tableProps} />
         </PageSurface>
       </PageWorkspace>
 
@@ -275,20 +266,23 @@ export default function SensitiveFieldsPage() {
       />
 
       {/* 确认删除对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={confirmDialogOpen}
-        onOpenChange={setConfirmDialogOpen}
-        onConfirm={handleConfirmDelete}
         title="确认删除敏感字段配置"
-        description={
-          fieldToDelete
-            ? `确定要删除敏感字段 "${fieldToDelete.field_name}" 的配置吗？此操作无法撤销。`
-            : ''
-        }
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setConfirmDialogOpen(false)}
+        onOk={() => { handleConfirmDelete(); setConfirmDialogOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{fieldToDelete
+            ? `确定要删除敏感字段 "${fieldToDelete.field_name}" 的配置吗？此操作无法撤销。`
+            : ''}</p>
+      </Modal>
     </PageShell>
   );
 }

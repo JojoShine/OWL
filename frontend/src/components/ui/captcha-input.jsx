@@ -25,6 +25,9 @@ export const CaptchaInput = forwardRef(({ onCaptchaChange, error, disabled, ...p
   const fetchCaptcha = useCallback(async () => {
     try {
       setIsLoading(true);
+      setCaptchaId('');
+      setCaptchaCode('');
+      setCaptchaSvg('');
       const result = await captchaApi.getCaptcha();
 
       if (result.success && result.data) {
@@ -53,7 +56,7 @@ export const CaptchaInput = forwardRef(({ onCaptchaChange, error, disabled, ...p
 
   // 验证码输入变化时通知父组件
   useEffect(() => {
-    if (onCaptchaChange && captchaId) {
+    if (onCaptchaChange) {
       onCaptchaChange(captchaId, captchaCode);
     }
   }, [captchaId, captchaCode, onCaptchaChange]);
@@ -79,7 +82,6 @@ export const CaptchaInput = forwardRef(({ onCaptchaChange, error, disabled, ...p
           <Input
             id="captcha"
             name="captcha"
-            ref={ref}
             type="text"
             placeholder="请输入计算结果"
             value={captchaCode}

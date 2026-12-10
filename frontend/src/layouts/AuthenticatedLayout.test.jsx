@@ -8,6 +8,7 @@ globalThis.React = React;
 afterEach(() => vi.restoreAllMocks());
 
 vi.mock('@/components/layout/breadcrumbs', () => ({ default: () => null }));
+vi.mock('@/components/layout/opened-page-tabs', () => ({ default: () => null }));
 
 vi.mock('@/components/auth/require-auth', () => ({
   default: ({ children }) => children,

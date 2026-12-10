@@ -1,11 +1,9 @@
-
+import { ProTable } from '@ant-design/pro-components/table';
+import { Button as AntButton, Modal, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { useCallback, useState, useEffect } from 'react';
 import {
   PlusIcon,
-  PlayIcon,
-  Edit2Icon,
-  TrashIcon,
-  FileTextIcon,
   RefreshCwIcon,
   CheckCircleIcon,
   XCircleIcon,
@@ -15,22 +13,7 @@ import { apiMonitorApi, emailTemplateApi } from '@/lib/api';
 import { toast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { useProTableProps } from '@/components/common/native-table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -42,12 +25,9 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
-import { Badge } from '@/components/ui/badge';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Loading } from '@/components/ui/loading';
 import { PageHeader, PageShell, PageSurface } from '@/components/layout/page-shell';
-import { Pagination } from '@/components/ui/pagination';
 
 export default function ApiMonitorPage() {
   const [loading, setLoading] = useState(false);
@@ -463,13 +443,13 @@ export default function ApiMonitorPage() {
    */
   const getStatusBadge = (status) => {
     const statusConfig = {
-      success: { label: '成功', variant: 'success' },
-      failed: { label: '失败', variant: 'destructive' },
-      timeout: { label: '超时', variant: 'warning' },
+      success: { label: '成功', color: 'success' },
+      failed: { label: '失败', color: 'error' },
+      timeout: { label: '超时', color: 'warning' },
     };
 
-    const config = statusConfig[status] || { label: '未知', variant: 'neutral' };
-    return <Badge variant={config.variant}>{config.label}</Badge>;
+    const config = statusConfig[status] || { label: '未知', color: 'default' };
+    return <Tag variant="outlined" color={config.color}>{config.label}</Tag>;
   };
 
   /**
@@ -484,6 +464,110 @@ export default function ApiMonitorPage() {
       return <XCircleIcon className="h-4 w-4 text-red-500" />;
     }
   };
+
+  const monitorTableProps = useProTableProps({
+    onRefresh: loadMonitors,
+    pagination: { page, pageSize: limit, total },
+    onPageChange: setPage,
+    loading,
+    data: monitors,
+    rowKey: "id",
+    tableKey: "monitors",
+    columns: [
+      {
+        key: 0,
+        label: "名称",
+        cellClassName: "font-medium",
+        render: (_, monitor) => monitor.name,
+      },
+      {
+        key: 1,
+        label: "URL",
+        onCell: (monitor) => ({ title: monitor.url, className: "max-w-xs truncate" }),
+        render: (_, monitor) => monitor.url,
+      },
+      { key: 2, label: "方法", render: (_, monitor) => <Tag variant="outlined">{monitor.method}</Tag> },
+      {
+        key: 3,
+        label: "状态",
+        render: (_, monitor) => monitor.lastLog ? (
+            <div className="flex items-center gap-2">
+              {getStatusIcon(monitor.lastLog.status)}
+              {getStatusBadge(monitor.lastLog.status)}
+            </div>
+          ) : (
+            <span className="text-muted-foreground">未检测</span>
+          ),
+      },
+      {
+        key: 4,
+        label: "最近检测",
+        render: (_, monitor) => monitor.lastLog ? (
+            <span className="tabular-data text-sm">
+              {formatDateTime(monitor.lastLog.createdAt)}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          ),
+      },
+      {
+        key: 5,
+        label: "响应时间",
+        render: (_, monitor) => monitor.lastLog?.response_time ? (
+            <span className="tabular-data text-sm">{monitor.lastLog.response_time} ms</span>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          ),
+      },
+      {
+        key: 6,
+        label: "间隔",
+        cellClassName: "tabular-data",
+        render: (_, monitor) => <>{monitor.interval}s</>,
+      },
+      {
+        key: 7,
+        label: "启用",
+        render: (_, monitor) => monitor.enabled ? (
+            <Tag variant="outlined" color="success">启用</Tag>
+          ) : (
+            <Tag variant="outlined">禁用</Tag>
+          ),
+      },
+    ],
+    actions: (monitor) => <>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleTest(monitor.id)}>测试</AntButton>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleViewLogs(monitor)}>日志</AntButton>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleEdit(monitor)}>编辑</AntButton>
+        <AntButton type="link" danger size="small" autoInsertSpace={false} onClick={() => handleDelete(monitor.id)}>删除</AntButton>
+      </>,
+  });
+
+  const logsTableProps = useProTableProps({
+    onRefresh: selectedMonitor ? () => loadLogs(selectedMonitor.id, logsPage) : undefined,
+    data: logs,
+    defaultSize: "small",
+    rowKey: "id",
+    tableKey: "monitor-history",
+    emptyText: "暂无日志记录",
+    columns: [
+      {
+        key: 0,
+        label: "时间",
+        cellClassName: "text-sm",
+        render: (_, log) => formatDateTime(log.createdAt),
+      },
+      { key: 1, label: "状态", render: (_, log) => getStatusBadge(log.status) },
+      { key: 2, label: "状态码", render: (_, log) => log.status_code || '-' },
+      { key: 3, label: "响应时间", render: (_, log) => <>{log.response_time}ms</> },
+      {
+        key: 4,
+        label: "错误信息",
+        onCell: (log) => ({ title: log.error_message, className: "max-w-xs truncate" }),
+        render: (_, log) => log.error_message || '-',
+      },
+    ],
+  });
 
   return (
     <PageShell>
@@ -510,523 +594,395 @@ export default function ApiMonitorPage() {
           ) : monitors.length === 0 ? (
             <EmptyState title="暂无监控配置" description="点击“添加监控”创建第一个监控" />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>名称</TableHead>
-                  <TableHead>URL</TableHead>
-                  <TableHead>方法</TableHead>
-                  <TableHead>状态</TableHead>
-                  <TableHead>最近检测</TableHead>
-                  <TableHead>响应时间</TableHead>
-                  <TableHead>间隔</TableHead>
-                  <TableHead>启用</TableHead>
-                  <TableHead>操作</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {monitors.map((monitor) => (
-                  <TableRow key={monitor.id}>
-                    <TableCell className="font-medium">{monitor.name}</TableCell>
-                    <TableCell className="max-w-xs truncate" title={monitor.url}>
-                      {monitor.url}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{monitor.method}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      {monitor.lastLog ? (
-                        <div className="flex items-center gap-2">
-                          {getStatusIcon(monitor.lastLog.status)}
-                          {getStatusBadge(monitor.lastLog.status)}
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground">未检测</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {monitor.lastLog ? (
-                        <span className="tabular-data text-sm">
-                          {formatDateTime(monitor.lastLog.createdAt)}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {monitor.lastLog?.response_time ? (
-                        <span className="tabular-data text-sm">{monitor.lastLog.response_time} ms</span>
-                      ) : (
-                        <span className="text-muted-foreground">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="tabular-data">{monitor.interval}s</TableCell>
-                    <TableCell>
-                      {monitor.enabled ? (
-                        <Badge variant="success">启用</Badge>
-                      ) : (
-                        <Badge variant="secondary">禁用</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          onClick={() => handleTest(monitor.id)}
-                          variant="ghost"
-                          size="sm"
-                          title="立即测试"
-                        >
-                          <PlayIcon className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          onClick={() => handleViewLogs(monitor)}
-                          variant="ghost"
-                          size="sm"
-                          title="查看日志"
-                        >
-                          <FileTextIcon className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          onClick={() => handleEdit(monitor)}
-                          variant="ghost"
-                          size="sm"
-                          title="编辑"
-                        >
-                          <Edit2Icon className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          onClick={() => handleDelete(monitor.id)}
-                          variant="ghost"
-                          size="sm"
-                          title="删除"
-                        >
-                          <TrashIcon className="h-4 w-4 text-red-500" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          {total > 0 && (
-            <Pagination page={page} total={total} pageSize={limit} onPageChange={setPage} />
+            <ProTable {...monitorTableProps} />
           )}
         </div>
       </PageSurface>
 
       {/* 添加/编辑对话框 */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {editingMonitor ? '编辑监控配置' : '添加监控配置'}
-            </DialogTitle>
-            <DialogDescription>
-              配置 API 接口监控，系统将定期检测接口的可用性和性能
-            </DialogDescription>
-          </DialogHeader>
+      <Modal
+        panelRef={connectModalDescription}
+        open={formOpen}
+        onCancel={() => setFormOpen(false)}
+        title={editingMonitor ? '编辑监控配置' : '添加监控配置'}
+        width={672}
+        centered
+        destroyOnHidden
+        styles={{ body: { maxHeight: 'calc(90vh - 112px)', overflowY: 'auto' } }}
+        footer={<>
+          <Button variant="outline" onClick={() => setFormOpen(false)}>
+            取消
+          </Button>
+          <Button onClick={handleSubmit}>
+            {editingMonitor ? '更新' : '创建'}
+          </Button>
+        </>}
+      >
+        <p data-modal-description className="mb-4 text-sm text-muted-foreground">配置 API 接口监控，系统将定期检测接口的可用性和性能</p>
+        <div className="space-y-4 py-4">
+          {/* 基础配置 */}
+          <div className="space-y-2">
+            <Label htmlFor="name">监控名称<span className="ml-1 text-destructive">*</span></Label>
+            <Input
+              id="name"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="例如：用户服务健康检查"
+            />
+          </div>
 
-          <div className="space-y-4 py-4">
-            {/* 基础配置 */}
+          <div className="space-y-2">
+            <Label htmlFor="url">接口 URL<span className="ml-1 text-destructive">*</span></Label>
+            <Input
+              id="url"
+              value={formData.url}
+              onChange={(e) => setFormData({ ...formData, url: e.target.value })}
+              placeholder="https://api.example.com/health"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="name">监控名称<span className="ml-1 text-destructive">*</span></Label>
+              <Label htmlFor="method">请求方法</Label>
+              <Select
+                value={formData.method}
+                onValueChange={(value) => setFormData({ ...formData, method: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="GET">GET</SelectItem>
+                  <SelectItem value="POST">POST</SelectItem>
+                  <SelectItem value="PUT">PUT</SelectItem>
+                  <SelectItem value="PATCH">PATCH</SelectItem>
+                  <SelectItem value="DELETE">DELETE</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="interval">检测间隔（秒）</Label>
               <Input
-                id="name"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="例如：用户服务健康检查"
+                id="interval"
+                type="number"
+                value={formData.interval}
+                onChange={(e) =>
+                  setFormData({ ...formData, interval: parseInt(e.target.value) })
+                }
+                min="10"
               />
             </div>
+          </div>
 
+          {/* 请求配置 */}
+          <div className="space-y-2">
+            <Label htmlFor="headers">请求头（JSON 格式）</Label>
+            <Textarea
+              id="headers"
+              value={formData.headers}
+              onChange={(e) => setFormData({ ...formData, headers: e.target.value })}
+              placeholder='{"Authorization": "Bearer token"}'
+              rows={3}
+              className="font-mono text-sm"
+            />
+          </div>
+
+          {['POST', 'PUT', 'PATCH'].includes(formData.method) && (
             <div className="space-y-2">
-              <Label htmlFor="url">接口 URL<span className="ml-1 text-destructive">*</span></Label>
-              <Input
-                id="url"
-                value={formData.url}
-                onChange={(e) => setFormData({ ...formData, url: e.target.value })}
-                placeholder="https://api.example.com/health"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="method">请求方法</Label>
-                <Select
-                  value={formData.method}
-                  onValueChange={(value) => setFormData({ ...formData, method: value })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="GET">GET</SelectItem>
-                    <SelectItem value="POST">POST</SelectItem>
-                    <SelectItem value="PUT">PUT</SelectItem>
-                    <SelectItem value="PATCH">PATCH</SelectItem>
-                    <SelectItem value="DELETE">DELETE</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="interval">检测间隔（秒）</Label>
-                <Input
-                  id="interval"
-                  type="number"
-                  value={formData.interval}
-                  onChange={(e) =>
-                    setFormData({ ...formData, interval: parseInt(e.target.value) })
-                  }
-                  min="10"
-                />
-              </div>
-            </div>
-
-            {/* 请求配置 */}
-            <div className="space-y-2">
-              <Label htmlFor="headers">请求头（JSON 格式）</Label>
+              <Label htmlFor="body">请求体</Label>
               <Textarea
-                id="headers"
-                value={formData.headers}
-                onChange={(e) => setFormData({ ...formData, headers: e.target.value })}
-                placeholder='{"Authorization": "Bearer token"}'
-                rows={3}
+                id="body"
+                value={formData.body}
+                onChange={(e) => setFormData({ ...formData, body: e.target.value })}
+                placeholder='{"key": "value"}'
+                rows={4}
                 className="font-mono text-sm"
               />
             </div>
+          )}
 
-            {['POST', 'PUT', 'PATCH'].includes(formData.method) && (
-              <div className="space-y-2">
-                <Label htmlFor="body">请求体</Label>
-                <Textarea
-                  id="body"
-                  value={formData.body}
-                  onChange={(e) => setFormData({ ...formData, body: e.target.value })}
-                  placeholder='{"key": "value"}'
-                  rows={4}
-                  className="font-mono text-sm"
-                />
-              </div>
-            )}
-
-            {/* 验证配置 */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="expect_status">期望状态码</Label>
-                <Input
-                  id="expect_status"
-                  type="number"
-                  value={formData.expect_status}
-                  onChange={(e) =>
-                    setFormData({ ...formData, expect_status: parseInt(e.target.value) })
-                  }
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="timeout">超时时间（秒）</Label>
-                <Input
-                  id="timeout"
-                  type="number"
-                  value={formData.timeout}
-                  onChange={(e) =>
-                    setFormData({ ...formData, timeout: parseInt(e.target.value) })
-                  }
-                  min="5"
-                />
-              </div>
+          {/* 验证配置 */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="expect_status">期望状态码</Label>
+              <Input
+                id="expect_status"
+                type="number"
+                value={formData.expect_status}
+                onChange={(e) =>
+                  setFormData({ ...formData, expect_status: parseInt(e.target.value) })
+                }
+              />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="expect_response">期望响应内容（可选）</Label>
+              <Label htmlFor="timeout">超时时间（秒）</Label>
               <Input
-                id="expect_response"
-                value={formData.expect_response}
+                id="timeout"
+                type="number"
+                value={formData.timeout}
                 onChange={(e) =>
-                  setFormData({ ...formData, expect_response: e.target.value })
+                  setFormData({ ...formData, timeout: parseInt(e.target.value) })
                 }
-                placeholder="响应中应包含的字符串"
+                min="5"
               />
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="enabled"
-                checked={formData.enabled}
-                onCheckedChange={(checked) =>
-                  setFormData({ ...formData, enabled: checked })
-                }
-              />
-              <Label htmlFor="enabled">启用监控</Label>
-            </div>
-
-            {/* 告警配置 */}
-            <div className="pt-4 border-t space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-medium">告警配置</h3>
-                  <p className="text-sm text-muted-foreground">
-                    监控失败时发送邮件告警
-                  </p>
-                </div>
-                <Switch
-                  id="alert_enabled"
-                  checked={formData.alert_enabled}
-                  onCheckedChange={(checked) =>
-                    setFormData({ ...formData, alert_enabled: checked })
-                  }
-                />
-              </div>
-
-              {formData.alert_enabled && (
-                <div className="space-y-4 pl-4 border-l-2">
-                  {/* 邮件模版选择 */}
-                  <div className="space-y-2">
-                    <Label htmlFor="alert_template">
-                      告警邮件模版 <span className="text-destructive">*</span>
-                    </Label>
-                    <Select
-                      value={formData.alert_template_id}
-                      onValueChange={handleTemplateSelect}
-                    >
-                      <SelectTrigger id="alert_template">
-                        <SelectValue placeholder="选择邮件模版" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {emailTemplates.length === 0 ? (
-                          <EmptyState title="暂无可用模版" description="请先创建接口监控告警类型的模版" compact />
-                        ) : (
-                          emailTemplates.map((template) => (
-                            <SelectItem key={template.id} value={template.id}>
-                              {template.name} - {template.subject}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
-                  <p className="text-xs text-muted-foreground">
-                    模版将展示全部可用项，模板内请使用 {'{{'}title{'}}'} 和 {'{{'}content{'}}'}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    系统会自动生成标题（示例：{'【接口告警】' + (formData.name || '监控名称')}）并填充异常详情作为内容
-                  </p>
-                </div>
-
-                  {/* 告警接收人 */}
-                  <div className="space-y-2">
-                    <Label>
-                      告警接收人 <span className="text-destructive">*</span>
-                    </Label>
-                    <div className="flex gap-2">
-                      <Input
-                        value={recipientInput}
-                        onChange={(e) => setRecipientInput(e.target.value)}
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddRecipient();
-                          }
-                        }}
-                        placeholder="输入邮箱地址，按回车添加"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleAddRecipient}
-                      >
-                        添加
-                      </Button>
-                    </div>
-
-                    {/* 接收人列表 */}
-                    {formData.alert_recipients.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {formData.alert_recipients.map((email) => (
-                          <Badge key={email} variant="secondary">
-                            {email}
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveRecipient(email)}
-                              className="ml-1 hover:text-destructive"
-                            >
-                              ×
-                            </button>
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 告警间隔 */}
-                  <div className="space-y-2">
-                    <Label htmlFor="alert_interval">
-                      告警间隔（秒）
-                    </Label>
-                    <Input
-                      id="alert_interval"
-                      type="number"
-                      value={formData.alert_interval}
-                      onChange={(e) =>
-                        setFormData({ ...formData, alert_interval: parseInt(e.target.value) || 1800 })
-                      }
-                      min="60"
-                      max="86400"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      持续异常时的告警发送间隔，最小60秒（1分钟），最大86400秒（24小时），默认1800秒（30分钟）
-                    </p>
-                  </div>
-
-                </div>
-              )}
             </div>
           </div>
 
-          <DialogFooter className="border-t pt-4">
-            <Button variant="outline" onClick={() => setFormOpen(false)}>
-              取消
-            </Button>
-            <Button onClick={handleSubmit}>
-              {editingMonitor ? '更新' : '创建'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <div className="space-y-2">
+            <Label htmlFor="expect_response">期望响应内容（可选）</Label>
+            <Input
+              id="expect_response"
+              value={formData.expect_response}
+              onChange={(e) =>
+                setFormData({ ...formData, expect_response: e.target.value })
+              }
+              placeholder="响应中应包含的字符串"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Switch
+              id="enabled"
+              checked={formData.enabled}
+              onCheckedChange={(checked) =>
+                setFormData({ ...formData, enabled: checked })
+              }
+            />
+            <Label htmlFor="enabled">启用监控</Label>
+          </div>
+
+          {/* 告警配置 */}
+          <div className="pt-4 border-t space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-medium">告警配置</h3>
+                <p className="text-sm text-muted-foreground">
+                  监控失败时发送邮件告警
+                </p>
+              </div>
+              <Switch
+                id="alert_enabled"
+                checked={formData.alert_enabled}
+                onCheckedChange={(checked) =>
+                  setFormData({ ...formData, alert_enabled: checked })
+                }
+              />
+            </div>
+
+            {formData.alert_enabled && (
+              <div className="space-y-4 pl-4 border-l-2">
+                {/* 邮件模版选择 */}
+                <div className="space-y-2">
+                  <Label htmlFor="alert_template">
+                    告警邮件模版 <span className="text-destructive">*</span>
+                  </Label>
+                  <Select
+                    value={formData.alert_template_id}
+                    onValueChange={handleTemplateSelect}
+                  >
+                    <SelectTrigger id="alert_template">
+                      <SelectValue placeholder="选择邮件模版" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {emailTemplates.length === 0 ? (
+                        <EmptyState title="暂无可用模版" description="请先创建接口监控告警类型的模版" compact />
+                      ) : (
+                        emailTemplates.map((template) => (
+                          <SelectItem key={template.id} value={template.id}>
+                            {template.name} - {template.subject}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                <p className="text-xs text-muted-foreground">
+                  模版将展示全部可用项，模板内请使用 {'{{'}title{'}}'} 和 {'{{'}content{'}}'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  系统会自动生成标题（示例：{'【接口告警】' + (formData.name || '监控名称')}）并填充异常详情作为内容
+                </p>
+              </div>
+
+                {/* 告警接收人 */}
+                <div className="space-y-2">
+                  <Label>
+                    告警接收人 <span className="text-destructive">*</span>
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={recipientInput}
+                      onChange={(e) => setRecipientInput(e.target.value)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddRecipient();
+                        }
+                      }}
+                      placeholder="输入邮箱地址，按回车添加"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleAddRecipient}
+                    >
+                      添加
+                    </Button>
+                  </div>
+
+                  {/* 接收人列表 */}
+                  {formData.alert_recipients.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {formData.alert_recipients.map((email) => (
+                        <Tag variant="outlined" key={email}>
+                          {email}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveRecipient(email)}
+                            className="ml-1 hover:text-destructive"
+                          >
+                            ×
+                          </button>
+                        </Tag>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 告警间隔 */}
+                <div className="space-y-2">
+                  <Label htmlFor="alert_interval">
+                    告警间隔（秒）
+                  </Label>
+                  <Input
+                    id="alert_interval"
+                    type="number"
+                    value={formData.alert_interval}
+                    onChange={(e) =>
+                      setFormData({ ...formData, alert_interval: parseInt(e.target.value) || 1800 })
+                    }
+                    min="60"
+                    max="86400"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    持续异常时的告警发送间隔，最小60秒（1分钟），最大86400秒（24小时），默认1800秒（30分钟）
+                  </p>
+                </div>
+
+              </div>
+            )}
+          </div>
+        </div>
+      </Modal>
 
       {/* 日志查看对话框 */}
-      <Dialog open={logsOpen} onOpenChange={setLogsOpen}>
-        <DialogContent className="max-w-6xl max-h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>监控日志 - {selectedMonitor?.name}</DialogTitle>
-            <DialogDescription>{selectedMonitor?.url}</DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 overflow-y-auto flex-1">
-            {/* 统计信息 */}
-            {stats && (
-              <div className="flex flex-wrap gap-4">
-                <Card className="min-w-[140px]">
-                  <CardContent className="pt-3 pb-3 px-4 text-center">
-                    <div className="text-xs text-muted-foreground">总请求</div>
-                    <div className="text-xl font-bold">{stats.total}</div>
-                  </CardContent>
-                </Card>
-                <Card className="min-w-[140px]">
-                  <CardContent className="pt-3 pb-3 px-4 text-center">
-                    <div className="text-xs text-muted-foreground">成功</div>
-                    <div className="text-xl font-bold text-green-600">{stats.success}</div>
-                  </CardContent>
-                </Card>
-                <Card className="min-w-[140px]">
-                  <CardContent className="pt-3 pb-3 px-4 text-center">
-                    <div className="text-xs text-muted-foreground">失败</div>
-                    <div className="text-xl font-bold text-red-600">{stats.failed}</div>
-                  </CardContent>
-                </Card>
-                <Card className="min-w-[140px]">
-                  <CardContent className="pt-3 pb-3 px-4 text-center">
-                    <div className="text-xs text-muted-foreground">可用率</div>
-                    <div className="text-xl font-bold">{stats.availability}%</div>
-                  </CardContent>
-                </Card>
-                <Card className="min-w-[140px]">
-                  <CardContent className="pt-3 pb-3 px-4 text-center">
-                    <div className="text-xs text-muted-foreground">平均响应</div>
-                    <div className="text-xl font-bold">{stats.avgResponseTime}ms</div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-
-            {/* 日志列表 */}
-            <div className="border rounded-lg overflow-hidden flex-shrink-0">
-              <div className="max-h-[400px] overflow-y-auto">
-                <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>时间</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead>状态码</TableHead>
-                    <TableHead>响应时间</TableHead>
-                    <TableHead>错误信息</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {logs.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center text-muted-foreground">
-                        <EmptyState title="暂无日志记录" compact />
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    logs.map((log) => (
-                      <TableRow key={log.id}>
-                        <TableCell className="text-sm">
-                          {formatDateTime(log.createdAt)}
-                        </TableCell>
-                        <TableCell>{getStatusBadge(log.status)}</TableCell>
-                        <TableCell>{log.status_code || '-'}</TableCell>
-                        <TableCell>{log.response_time}ms</TableCell>
-                        <TableCell className="max-w-xs truncate" title={log.error_message}>
-                          {log.error_message || '-'}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-              </div>
+      <Modal
+        panelRef={connectModalDescription}
+        open={logsOpen}
+        onCancel={() => setLogsOpen(false)}
+        title={<>监控日志 - {selectedMonitor?.name}</>}
+        width={1152}
+        centered
+        destroyOnHidden
+        styles={{ body: { maxHeight: 'calc(90vh - 112px)', overflowY: 'auto' } }}
+        footer={<>
+          <Button onClick={() => setLogsOpen(false)}>关闭</Button>
+        </>}
+      >
+        <p data-modal-description className="mb-4 text-sm text-muted-foreground">{selectedMonitor?.url}</p>
+        <div className="space-y-4 overflow-y-auto flex-1">
+          {/* 统计信息 */}
+          {stats && (
+            <div className="flex flex-wrap gap-4">
+              <Card className="min-w-[140px]">
+                <CardContent className="pt-3 pb-3 px-4 text-center">
+                  <div className="text-xs text-muted-foreground">总请求</div>
+                  <div className="text-xl font-bold">{stats.total}</div>
+                </CardContent>
+              </Card>
+              <Card className="min-w-[140px]">
+                <CardContent className="pt-3 pb-3 px-4 text-center">
+                  <div className="text-xs text-muted-foreground">成功</div>
+                  <div className="text-xl font-bold text-green-600">{stats.success}</div>
+                </CardContent>
+              </Card>
+              <Card className="min-w-[140px]">
+                <CardContent className="pt-3 pb-3 px-4 text-center">
+                  <div className="text-xs text-muted-foreground">失败</div>
+                  <div className="text-xl font-bold text-red-600">{stats.failed}</div>
+                </CardContent>
+              </Card>
+              <Card className="min-w-[140px]">
+                <CardContent className="pt-3 pb-3 px-4 text-center">
+                  <div className="text-xs text-muted-foreground">可用率</div>
+                  <div className="text-xl font-bold">{stats.availability}%</div>
+                </CardContent>
+              </Card>
+              <Card className="min-w-[140px]">
+                <CardContent className="pt-3 pb-3 px-4 text-center">
+                  <div className="text-xs text-muted-foreground">平均响应</div>
+                  <div className="text-xl font-bold">{stats.avgResponseTime}ms</div>
+                </CardContent>
+              </Card>
             </div>
+          )}
 
-            {/* 分页控制 */}
-            {logsTotal > 0 && (
-              <div className="flex items-center justify-between pt-4 border-t">
-                <div className="text-sm text-muted-foreground">
-                  共 {logsTotal} 条
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => loadLogs(selectedMonitor.id, logsPage - 1)}
-                    disabled={logsPage === 1}
-                  >
-                    上一页
-                  </Button>
-                  <span className="text-sm">
-                    第 {logsPage} / {Math.ceil(logsTotal / logsLimit)} 页
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => loadLogs(selectedMonitor.id, logsPage + 1)}
-                    disabled={logsPage >= Math.ceil(logsTotal / logsLimit)}
-                  >
-                    下一页
-                  </Button>
-                </div>
-              </div>
-            )}
+          {/* 日志列表 */}
+          <div className="border rounded-lg overflow-hidden flex-shrink-0">
+            <div className="max-h-[400px] overflow-y-auto">
+              <ProTable {...logsTableProps} />
+            </div>
           </div>
 
-          <DialogFooter>
-            <Button onClick={() => setLogsOpen(false)}>关闭</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          {/* 分页控制 */}
+          {logsTotal > 0 && (
+            <div className="flex items-center justify-between pt-4 border-t">
+              <div className="text-sm text-muted-foreground">
+                共 {logsTotal} 条
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => loadLogs(selectedMonitor.id, logsPage - 1)}
+                  disabled={logsPage === 1}
+                >
+                  上一页
+                </Button>
+                <span className="text-sm">
+                  第 {logsPage} / {Math.ceil(logsTotal / logsLimit)} 页
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => loadLogs(selectedMonitor.id, logsPage + 1)}
+                  disabled={logsPage >= Math.ceil(logsTotal / logsLimit)}
+                >
+                  下一页
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </Modal>
 
       {/* 删除确认对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={deleteDialog.open}
-        onOpenChange={(open) => setDeleteDialog({ open, monitorId: null })}
-        onConfirm={handleConfirmDelete}
         title="删除监控配置"
-        description="确定要删除这个监控配置吗？删除后无法恢复。"
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setDeleteDialog({ open: false, monitorId: null })}
+        onOk={() => { handleConfirmDelete(); setDeleteDialog({ open: false, monitorId: null }); }}
+      >
+        <p data-modal-description className="text-muted-foreground">确定要删除这个监控配置吗？删除后无法恢复。</p>
+      </Modal>
     </PageShell>
   );
 }

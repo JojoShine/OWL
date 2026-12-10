@@ -1,0 +1,34 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { useMonitorPolling } from './use-monitor-polling';
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+it('serializes requests, rate limits manual refresh, and cleans up polling', async () => {
+  vi.useFakeTimers();
+  let finish;
+  const load = vi.fn(() => new Promise(resolve => { finish = resolve; }));
+  const {result, unmount} = renderHook(() => useMonitorPolling(load));
+  await act(async () => { await vi.advanceTimersByTimeAsync(30_000); result.current(); });
+  expect(load).toHaveBeenCalledTimes(1);
+  await act(async () => finish());
+  await act(async () => { result.current(); await vi.advanceTimersByTimeAsync(14_000); });
+  expect(load).toHaveBeenCalledTimes(1);
+  await act(async () => vi.advanceTimersByTimeAsync(1000));
+  expect(load).toHaveBeenCalledTimes(2);
+  unmount();
+  await act(async () => { finish(); await vi.advanceTimersByTimeAsync(60_000); });
+  expect(load).toHaveBeenCalledTimes(2);
+});
+it('honors retry delay and pauses while the page is hidden', async () => {
+  vi.useFakeTimers();
+  const load = vi.fn().mockRejectedValueOnce({retryAfterSeconds:60}).mockResolvedValue(undefined);
+  const {unmount} = renderHook(() => useMonitorPolling(load));
+  await act(async () => vi.advanceTimersByTimeAsync(59_000));
+  expect(load).toHaveBeenCalledTimes(1);
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  await act(async () => vi.advanceTimersByTimeAsync(10_000));
+  expect(load).toHaveBeenCalledTimes(1);
+  hidden.mockReturnValue(false);
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  expect(load).toHaveBeenCalledTimes(2);
+  unmount();
+});

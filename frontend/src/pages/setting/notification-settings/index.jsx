@@ -102,7 +102,7 @@ export default function NotificationSettingsPage() {
 
   if (isLoading) {
     return (
-      <PageShell>
+      <PageShell className="flex flex-col gap-5 space-y-0">
         <PageHeader
           title="通知设置"
           description="选择通知渠道与需要接收的消息类型。"
@@ -128,7 +128,7 @@ export default function NotificationSettingsPage() {
   }
 
   return (
-    <PageShell>
+    <PageShell className="flex flex-col gap-5 space-y-0">
       <PageHeader
         title="通知设置"
         description="选择通知渠道与需要接收的消息类型。"

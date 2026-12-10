@@ -8,11 +8,13 @@ export function useListQuery({ initialFilters = {}, initialPageSize = 10 } = {})
   const [pagination, setPagination] = useState({ page: 1, pageSize: initialPageSize, total: 0 });
   const [queryVersion, setQueryVersion] = useState(0);
 
-  const submit = useCallback(() => {
-    setAppliedFilters({ ...draftFilters });
+  const applyFilters = useCallback((filters) => {
+    setAppliedFilters({ ...filters });
     setPagination((previous) => ({ ...previous, page: 1 }));
     setQueryVersion((version) => version + 1);
-  }, [draftFilters]);
+  }, []);
+
+  const submit = useCallback(() => applyFilters(draftFilters), [applyFilters, draftFilters]);
 
   const reset = useCallback(() => {
     setDraftFilters({ ...initialFiltersRef.current });
@@ -41,6 +43,7 @@ export function useListQuery({ initialFilters = {}, initialPageSize = 10 } = {})
     pagination,
     setPagination,
     submit,
+    applyFilters,
     reset,
     setPage,
     setPageSize,

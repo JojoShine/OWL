@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import UsersPage from './index';
@@ -8,6 +8,7 @@ import { userApi } from '@/lib/api';
 vi.mock('@/lib/api', () => ({
   userApi: {
     getUsers: vi.fn(),
+    getUser: vi.fn(),
     updateUser: vi.fn(),
     deleteUser: vi.fn(),
   },
@@ -17,7 +18,6 @@ vi.mock('@/lib/utils', () => ({
 }));
 vi.mock('@/components/ui/date-picker', () => ({ DatePicker: () => null }));
 vi.mock('@/components/ui/combobox', () => ({ Combobox: () => null }));
-vi.mock('@/components/ui/table-loading', () => ({ TableLoading: () => null }));
 vi.mock('@/lib/hooks/usePermission', () => ({
   usePermission: () => ({
     canCreate: () => true,
@@ -26,7 +26,6 @@ vi.mock('@/lib/hooks/usePermission', () => ({
   }),
 }));
 vi.mock('@/components/users/user-form-dialog', () => ({ default: () => null }));
-vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 vi.mock('@/components/sensitive-fields/plain-access-button', () => ({
   default: ({ recordId }) => <span data-testid="plain-access-record">{recordId.substring(0, 8)}</span>,
 }));
@@ -44,12 +43,34 @@ describe('UsersPage queries', () => {
     });
   });
 
-  it('searches with the latest draft and resets with an empty query', async () => {
+  it('opens masked user details without editing controls', async () => {
+    userApi.getUsers.mockResolvedValueOnce({ data: { items: [{ id: 'alice', username: 'alice' }], pagination: { total: 1 } } });
+    userApi.getUser.mockResolvedValueOnce({
+      data: { username: 'alice', email: 'a***@example.com', roles: [{ id: 'auditor', name: '审计员' }], password: 'unexpected-value' },
+    });
+    render(<UsersPage />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '查看用户 alice' }));
+    const details = within((await screen.findByText('用户详情')).closest('[role="dialog"]'));
+    await waitFor(() => expect(details.getByText('a***@example.com')).toBeVisible());
+    expect(details.getByText('审计员')).toBeInTheDocument();
+    expect(details.queryByText('unexpected-value')).not.toBeInTheDocument();
+    expect(details.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(details.queryByRole('button', { name: '保存' })).not.toBeInTheDocument();
+  });
+
+  it('keeps search with the table and supports Enter and reset', async () => {
     const user = userEvent.setup();
     render(<UsersPage />);
     await waitFor(() => expect(userApi.getUsers).toHaveBeenCalled());
-    await user.type(screen.getByPlaceholderText('搜索用户名、邮箱...'), 'alice');
-    await user.click(screen.getByRole('button', { name: '查询' }));
+    const search = screen.getByRole('search');
+    expect(search).toHaveClass('ant-pro-query-filter');
+    const workspace = search.closest('[data-slot="page-workspace"]');
+    expect(workspace).not.toBeNull();
+    expect(workspace.querySelector('[data-slot="page-toolbar"]')).toContainElement(search);
+    expect(workspace.querySelector('[data-slot="page-surface"]')).toContainElement(screen.getByRole('table'));
+    const input = screen.getByRole('textbox', { name: '搜索用户名、邮箱...' });
+    await user.type(input, 'alice{Enter}');
     await waitFor(() => expect(userApi.getUsers).toHaveBeenLastCalledWith({
       search: 'alice',
       page: 1,
@@ -61,6 +82,40 @@ describe('UsersPage queries', () => {
       page: 1,
       limit: 10,
     }, { errorMode: 'inline' }));
+    expect(screen.getByRole('textbox', { name: '搜索用户名、邮箱...' })).toHaveValue('');
+  });
+
+  it('combines a status filter with the keyword and requests server-side sorting', async () => {
+    const user = userEvent.setup();
+    render(<UsersPage />);
+    const input = screen.getByRole('textbox', { name: '搜索用户名、邮箱...' });
+    await user.type(input, 'alice');
+    await user.click(await screen.findByRole('combobox', { name: '选择状态' }));
+    await user.click(await screen.findByText('禁用'));
+    await user.click(screen.getByRole('button', { name: '查询' }));
+    await waitFor(() => expect(userApi.getUsers).toHaveBeenLastCalledWith({
+      search: 'alice', status: 'inactive', page: 1, limit: 10,
+    }, { errorMode: 'inline' }));
+
+    await user.click(screen.getByRole('columnheader', { name: '用户' }));
+    await waitFor(() => expect(userApi.getUsers).toHaveBeenLastCalledWith({
+      search: 'alice', status: 'inactive', sort: 'username', order: 'ASC', page: 1, limit: 10,
+    }, { errorMode: 'inline' }));
+  });
+
+  it('remembers columns hidden through the ProTable toolbar', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<UsersPage />);
+    try {
+      await user.click(screen.getByRole('img', { name: 'setting' }));
+      await user.click(await screen.findByRole('checkbox', { name: /手机号/ }));
+      expect(screen.queryByRole('columnheader', { name: '手机号' })).not.toBeInTheDocument();
+      unmount();
+      render(<UsersPage />);
+      expect(screen.queryByRole('columnheader', { name: '手机号' })).not.toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('owl-users-pro-columns');
+    }
   });
 
   it('keeps the status action visible and adds a semantic label', async () => {
@@ -72,7 +127,12 @@ describe('UsersPage queries', () => {
     });
     render(<UsersPage />);
     expect((await screen.findAllByText('正常')).length).toBeGreaterThan(0);
+    expect(screen.getByText('正常', { selector: '.ant-tag' })).toHaveClass('ant-tag-outlined', 'ant-tag-success');
     expect((await screen.findAllByRole('switch', { name: '切换用户 alice 状态' })).length).toBeGreaterThan(0);
+    const table = screen.getByRole('table');
+    expect(table.closest('.ant-pro-card')).toBeNull();
+    expect(table.closest('.ant-table-wrapper')).not.toHaveClass('owl-user-table');
+    expect(table.closest('.ant-table')).not.toHaveClass('ant-table-small');
   });
 
   it('normalizes numeric record IDs before rendering masked-field actions', async () => {
@@ -150,7 +210,10 @@ describe('UsersPage queries', () => {
     await screen.findAllByText('first');
     await interaction.click(screen.getByRole('button', { name: '下一页' }));
     await screen.findAllByText('last');
-    await interaction.click(screen.getAllByRole('button', { name: '删除用户 last' })[0]);
+    const action = screen.getByRole('button', { name: '删除用户 last' });
+    expect(action).toHaveClass('ant-btn-link', 'ant-btn-dangerous');
+    expect(action).toHaveTextContent('删除');
+    await interaction.click(action);
     await interaction.click(screen.getByRole('button', { name: '删除', exact: true }));
     await waitFor(() => expect(userApi.getUsers).toHaveBeenLastCalledWith({ search: '', page: 1, limit: 10 }, { errorMode: 'inline' }));
     expect((await screen.findAllByText('first')).length).toBeGreaterThan(0);

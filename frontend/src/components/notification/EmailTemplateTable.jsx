@@ -1,18 +1,10 @@
-
+import { ProTable } from '@ant-design/pro-components/table';
+import { Button, Space, Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import React, { useState } from 'react';
-import { Edit, Trash2, Eye } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { useProTableProps } from '@/components/common/native-table';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 
 export default function EmailTemplateTable({
@@ -37,6 +29,63 @@ export default function EmailTemplateTable({
     setTemplateToDelete(null);
   };
 
+  const tableProps = useProTableProps({
+    data: templates,
+    rowKey: "id",
+
+    columns: [
+      {
+        key: 0,
+        label: "模板名称",
+        cellClassName: "font-medium",
+        render: (_, template) => <code className="text-sm bg-muted px-2 py-1 rounded">
+            {template.name}
+          </code>,
+      },
+      {
+        key: 1,
+        label: "主题",
+        onCell: (template) => ({ title: template.subject, className: "max-w-xs truncate" }),
+        render: (_, template) => template.subject,
+      },
+      {
+        key: 2,
+        label: "描述",
+        cellClassName: "max-w-[200px] truncate",
+        render: (_, template) => template.description || '-',
+      },
+      {
+        key: 3,
+        label: "更新时间",
+        cellClassName: "text-sm text-muted-foreground",
+        render: (_, template) => template.updated_at ? formatDistanceToNow(new Date(template.updated_at), {
+            addSuffix: true,
+            locale: zhCN,
+          }) : '-',
+      },
+      {
+        key: 4,
+        label: "操作",
+        valueType: "option",
+        align: "right",
+        disable: true,
+        headerClassName: "text-right",
+        cellClassName: "text-right",
+        render: (_, template) => <Space size={4}>
+            {onPreview && (
+              <Button type="link" size="small" autoInsertSpace={false} onClick={() => onPreview(template)}>预览</Button>
+            )}
+            {onEdit && (
+              <Button type="link" size="small" autoInsertSpace={false} onClick={() => onEdit(template)}>编辑</Button>
+            )}
+            {onDelete && (
+              <Button type="link" danger size="small" autoInsertSpace={false} onClick={() => handleDeleteClick(template)}>删除</Button>
+            )}
+          </Space>,
+      },
+    ],
+  });
+
   if (isLoading) {
     return (
       <div className="space-y-3">
@@ -58,95 +107,33 @@ export default function EmailTemplateTable({
   return (
     <>
       <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>模板名称</TableHead>
-              <TableHead>主题</TableHead>
-              <TableHead>描述</TableHead>
-              <TableHead>更新时间</TableHead>
-              <TableHead className="text-right">操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {templates.map((template) => (
-              <TableRow key={template.id}>
-                <TableCell className="font-medium">
-                  <code className="text-sm bg-muted px-2 py-1 rounded">
-                    {template.name}
-                  </code>
-                </TableCell>
-                <TableCell className="max-w-xs truncate" title={template.subject}>
-                  {template.subject}
-                </TableCell>
-                <TableCell className="max-w-[200px] truncate">
-                  {template.description || '-'}
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {template.updated_at ? formatDistanceToNow(new Date(template.updated_at), {
-                    addSuffix: true,
-                    locale: zhCN,
-                  }) : '-'}
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-1">
-                    {onPreview && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onPreview(template)}
-                        title="预览"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    )}
-                    {onEdit && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onEdit(template)}
-                        title="编辑"
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                    )}
-                    {onDelete && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeleteClick(template)}
-                        title="删除"
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <ProTable {...tableProps} />
       </div>
 
       {/* 删除确认对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={deleteDialogOpen}
-        onOpenChange={(open) => {
-          setDeleteDialogOpen(open);
-          if (!open) {
-            setTemplateToDelete(null);
-          }
-        }}
         title="确认删除"
-        description={templateToDelete
-          ? `确定要删除模板 "${templateToDelete.name}" 吗？此操作无法撤销。`
-          : '确定要删除该模板吗？此操作无法撤销。'}
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-        onConfirm={handleDeleteConfirm}
-        onCancel={() => setTemplateToDelete(null)}
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => {
+          setTemplateToDelete(null);
+          setDeleteDialogOpen(false);
+        }}
+        onOk={() => {
+          handleDeleteConfirm();
+          setDeleteDialogOpen(false);
+        }}
+      >
+        <p data-modal-description className="text-muted-foreground">{templateToDelete
+          ? `确定要删除模板 "${templateToDelete.name}" 吗？此操作无法撤销。`
+          : '确定要删除该模板吗？此操作无法撤销。'}</p>
+      </Modal>
     </>
   );
 }

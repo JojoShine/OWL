@@ -1,4 +1,4 @@
-
+import { ProTable } from '@ant-design/pro-components/table';
 /**
  * 示例业务模块页面
  *
@@ -11,8 +11,9 @@ import { exampleApi } from '@/lib/api/biz/example.api';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 import { toast } from '@/components/ui/toast';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { DataTable } from '@/components/common/DataTable';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { useProTableProps } from '@/components/common/native-table';
 import { PageHeader, PageShell, PageSurface, PageToolbar, PageWorkspace } from '@/components/layout/page-shell';
 import { useListQuery } from '@/lib/hooks/use-list-query';
 
@@ -68,6 +69,15 @@ export default function ExamplePage() {
     { key: 'keyword', label: '关键词', placeholder: '请输入关键词' },
   ];
 
+  const tableProps = useProTableProps({
+    onRefresh: fetchData,
+    columns,
+    data,
+    loading: isLoading,
+    pagination,
+    onPageChange: (page) => setPagination(prev => ({ ...prev, page })),
+  });
+
   return (
     <PageShell>
       <PageHeader
@@ -82,22 +92,16 @@ export default function ExamplePage() {
       />
       <PageWorkspace>
         <PageToolbar>
-          <SearchFilter
-            fields={searchFields}
-            values={searchValues}
-            onChange={setSearchValues}
-            onSearch={handleSearch}
-            onReset={handleReset}
-          />
+          <BetaSchemaForm {...queryFormProps({
+            fields: searchFields,
+            values: searchValues,
+            onChange: setSearchValues,
+            onSearch: handleSearch,
+            onReset: handleReset,
+          })} />
         </PageToolbar>
         <PageSurface className="p-0">
-          <DataTable
-            columns={columns}
-            data={data}
-            loading={isLoading}
-            pagination={pagination}
-            onPageChange={(page) => setPagination(prev => ({ ...prev, page }))}
-          />
+          <ProTable {...tableProps} />
         </PageSurface>
       </PageWorkspace>
 

@@ -1,4 +1,4 @@
-
+import { Checkbox, Table, Tag } from 'antd';
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -9,7 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Layers, GripVertical } from 'lucide-react';
 
@@ -156,7 +155,7 @@ export default function FieldGroupEditor({
                   <CardHeader className="py-3">
                     <div className="flex items-center justify-between">
                       <h4 className="text-sm font-medium">{group.label}</h4>
-                      <Badge variant="outline">{groupFields.length} 个字段</Badge>
+                      <Tag variant="outlined">{groupFields.length} 个字段</Tag>
                     </div>
                   </CardHeader>
                   <CardContent className="py-2">
@@ -175,9 +174,9 @@ export default function FieldGroupEditor({
                               {field.fieldName || field.field_name} ({field.fieldType || field.field_type})
                             </p>
                           </div>
-                          <Badge variant={field.show_in_detail ? 'default' : 'secondary'}>
+                          <Tag variant="outlined" color={field.show_in_detail ? 'success' : 'default'}>
                             {field.show_in_detail ? '显示' : '隐藏'}
-                          </Badge>
+                          </Tag>
                           <span className="text-xs text-muted-foreground">排序: {field.detail_sort}</span>
                         </div>
                       ))}
@@ -193,79 +192,67 @@ export default function FieldGroupEditor({
         <div className="space-y-4">
           <h3 className="text-sm font-medium">字段详细配置</h3>
           <div className="overflow-x-auto rounded-lg border bg-card">
-            <table className="min-w-full divide-y divide-border">
-              <thead className="bg-muted/60">
-                <tr>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground">字段名</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground">所属分组</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground">详情页标签</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground">显示</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground">排序</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border bg-card">
-                {fieldGroups.map((field, index) => (
-                  <tr key={index} className="hover:bg-muted/30">
-                    <td className="px-4 py-3">
-                      <div>
-                        <p className="text-sm font-medium">{field.fieldName || field.field_name}</p>
-                        <p className="text-xs text-muted-foreground">{field.fieldComment || field.field_comment}</p>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Select
-                        value={field.field_group}
-                        onValueChange={(value) => handleFieldGroupChange(index, value)}
-                      >
-                        <SelectTrigger className="w-[180px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {availableGroups.map((group) => (
-                            <SelectItem key={group.value} value={group.value}>
-                              {group.label}
-                              {group.tableName && (
-                                <span className="ml-2 text-xs text-muted-foreground">
-                                  ({group.tableName})
-                                </span>
-                              )}
-                            </SelectItem>
-                          ))}
-                          {availableGroups.length === 0 && (
-                            <SelectItem value="default">默认分组</SelectItem>
-                          )}
-                        </SelectContent>
-                      </Select>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Input
-                        value={field.detail_label || ''}
-                        onChange={(e) => handleDetailLabelChange(index, e.target.value)}
-                        className="w-[150px]"
-                        placeholder="自定义标签"
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <input
-                        type="checkbox"
-                        checked={field.show_in_detail}
-                        onChange={(e) => handleShowInDetailChange(index, e.target.checked)}
-                        className="h-4 w-4 rounded border-input accent-primary"
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <Input
-                        type="number"
-                        value={field.detail_sort || 0}
-                        onChange={(e) => handleDetailSortChange(index, e.target.value)}
-                        className="w-[80px]"
-                        min="0"
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Table
+              size="small"
+              pagination={false}
+              rowKey={(field) => fieldGroups.indexOf(field)}
+              dataSource={fieldGroups}
+              scroll={{ x: 'max-content' }}
+              columns={[
+                {
+                  title: '字段名',
+                  key: 'field',
+                  render: (_, field) => (
+                    <div>
+                      <p className="text-sm font-medium">{field.fieldName || field.field_name}</p>
+                      <p className="text-xs text-muted-foreground">{field.fieldComment || field.field_comment}</p>
+                    </div>
+                  ),
+                },
+                {
+                  title: '所属分组',
+                  key: 'group',
+                  render: (_, field, index) => (
+                    <Select value={field.field_group} onValueChange={(value) => handleFieldGroupChange(index, value)}>
+                      <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {availableGroups.map((group) => (
+                          <SelectItem key={group.value} value={group.value}>
+                            {group.label}
+                            {group.tableName && <span className="ml-2 text-xs text-muted-foreground">({group.tableName})</span>}
+                          </SelectItem>
+                        ))}
+                        {availableGroups.length === 0 && <SelectItem value="default">默认分组</SelectItem>}
+                      </SelectContent>
+                    </Select>
+                  ),
+                },
+                {
+                  title: '详情页标签',
+                  key: 'label',
+                  render: (_, field, index) => (
+                    <Input value={field.detail_label || ''} onChange={(e) => handleDetailLabelChange(index, e.target.value)}
+                      className="w-[150px]" placeholder="自定义标签" />
+                  ),
+                },
+                {
+                  title: '显示',
+                  key: 'visible',
+                  render: (_, field, index) => (
+                    <Checkbox checked={field.show_in_detail} onChange={(e) => handleShowInDetailChange(index, e.target.checked)}
+                      aria-label={`显示 ${field.fieldName || field.field_name}`} />
+                  ),
+                },
+                {
+                  title: '排序',
+                  key: 'sort',
+                  render: (_, field, index) => (
+                    <Input type="number" value={field.detail_sort || 0} onChange={(e) => handleDetailSortChange(index, e.target.value)}
+                      className="w-[80px]" min="0" />
+                  ),
+                },
+              ]}
+            />
           </div>
         </div>
       </CardContent>

@@ -1,51 +1,31 @@
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo } from 'react';
 import { menuApi, systemConfigApi } from '@/lib/api';
+import { useStartupData } from '@/lib/hooks/use-startup-data';
+import { invalidateStartupData } from '@/lib/utils/startup-cache';
 import { useSocket } from './SocketContext';
 
 const AppShellDataContext = createContext(null);
+const emptyMenus = { businessMenus: [], systemMenus: [] };
+const fetchMenus = async () => {
+  const { data } = await menuApi.getUserMenus();
+  return { businessMenus: data?.businessMenus || [], systemMenus: data?.systemMenus || [] };
+};
+const fetchSystemConfig = async () => (await systemConfigApi.getConfig()).data;
 
 export function AppShellDataProvider({ children }) {
-  const [businessMenus, setBusinessMenus] = useState([]);
-  const [systemMenus, setSystemMenus] = useState([]);
-  const [menusLoading, setMenusLoading] = useState(true);
-  const [systemConfig, setSystemConfig] = useState({});
+  const { data: menuData, isLoading, refresh: refreshMenus } = useStartupData('menus', fetchMenus, null);
+  const { businessMenus, systemMenus } = menuData ?? emptyMenus;
+  const menusLoading = isLoading && !menuData;
+  const { data: systemConfig, refresh: refreshSystemConfig } = useStartupData('system-config', fetchSystemConfig, {});
   const { socket, isConnected } = useSocket();
-
-  const refreshMenus = useCallback(async () => {
-    try {
-      const response = await menuApi.getUserMenus();
-      const data = response?.data || {};
-      setBusinessMenus(data.businessMenus || []);
-      setSystemMenus(data.systemMenus || []);
-    } catch (error) {
-      console.error('获取菜单失败:', error);
-    } finally {
-      setMenusLoading(false);
-    }
-  }, []);
-
-  const refreshSystemConfig = useCallback(async () => {
-    try {
-      const response = await systemConfigApi.getConfig();
-      if (!response?.success) return;
-      const nextConfig = response.data || {};
-      setSystemConfig(nextConfig);
-    } catch (error) {
-      console.error('获取系统配置失败:', error);
-    }
-  }, []);
-
-  useEffect(() => {
-    refreshMenus();
-    refreshSystemConfig();
-  }, [refreshMenus, refreshSystemConfig]);
 
   useEffect(() => {
     if (!socket || !isConnected) return undefined;
-    socket.on('menu:updated', refreshMenus);
-    return () => socket.off('menu:updated', refreshMenus);
-  }, [socket, isConnected, refreshMenus]);
+    const onMenuUpdated = () => invalidateStartupData('menus');
+    socket.on('menu:updated', onMenuUpdated);
+    return () => socket.off('menu:updated', onMenuUpdated);
+  }, [socket, isConnected]);
 
   const value = useMemo(() => ({
     businessMenus,

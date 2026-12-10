@@ -13,20 +13,17 @@
 .owl-input.ant-input::placeholder { color: var(--muted-foreground); }
 .owl-input.ant-input[aria-invalid="true"] { border-color: var(--destructive); }
 .owl-button.ant-btn { box-shadow: none; font-weight: 500; }
-.owl-button.ant-btn[data-variant="default"] { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
 .owl-button.ant-btn[data-variant="destructive"] { background: var(--destructive); color: white; border-color: transparent; }
 .owl-button.ant-btn[data-variant="outline"] { background: var(--background); color: var(--foreground); border-color: var(--border); }
 .owl-button.ant-btn[data-variant="secondary"] { background: var(--secondary); color: var(--secondary-foreground); border-color: transparent; }
 .owl-button.ant-btn[data-variant="ghost"] { background: transparent; color: inherit; border-color: transparent; }
 .owl-button.ant-btn[data-variant="link"] { color: var(--primary); border-color: transparent; }
 .owl-button.ant-btn:hover:not(:disabled) { filter: brightness(.96); }
-.owl-select.ant-select { min-width: 5rem; height: 2.5rem; }
+.owl-select.ant-select { width: 100%; min-width: 5rem; height: 2.5rem; }
 .owl-select.ant-select-sm { height: 2rem; }
 .owl-date-picker.ant-picker { background: transparent; box-shadow: none; }
 .owl-card.ant-card { display: flex; flex-direction: column; gap: 1.25rem; padding-block: 1.25rem; background: var(--card); color: var(--card-foreground); border-color: var(--border); }
 .owl-badge.ant-tag { margin: 0; line-height: 1rem; }
-.owl-table.ant-table-wrapper .ant-table { background: transparent; color: inherit; }
-.owl-table.ant-table-wrapper .ant-table-container { border: 0; }
 input.owl-input.ant-input { height: 2.5rem; padding: .5rem .75rem; }
 textarea.owl-input.ant-input { min-height: 5rem; }
 .owl-password-toggle.ant-btn { position: absolute; right: .75rem; top: 50%; padding: 0; width: 1rem; height: 1rem; color: var(--muted-foreground); }
@@ -47,3 +44,9 @@ input.owl-password-input.ant-input { padding-right: 2.5rem; }
 .dark .owl-badge.ant-tag[data-variant="success"] { color: #6ee7b7; }
 .dark .owl-badge.ant-tag[data-variant="warning"] { color: #fcd34d; }
 .dark .owl-badge.ant-tag[data-variant="info"] { color: #93c5fd; }
+
+/* Ant wraps fragment children in a content span. Keep icons and labels together. */
+.owl-button.ant-btn, .owl-button.ant-btn > span { display: inline-flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: .5rem; white-space: nowrap; }
+.owl-button.ant-btn svg { flex-shrink: 0; }
+
+.owl-button.ant-btn .owl-button-content { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; white-space: nowrap; flex-wrap: nowrap; }

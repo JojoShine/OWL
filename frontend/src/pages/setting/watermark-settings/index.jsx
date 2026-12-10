@@ -1,11 +1,13 @@
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useEffect } from 'react';
+import { ColorPicker } from 'antd';
 import { watermarkApi } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Loading } from '@/components/ui/loading';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Slider } from '@/components/ui/slider';
 import {
@@ -16,7 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { toast } from '@/components/ui/toast';
-import { Loader, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { PageHeader, PageShell, PageSurface } from '@/components/layout/page-shell';
 
@@ -26,12 +28,12 @@ export default function WatermarkSettingsPage() {
   const [config, setConfig] = useState({
     enabled: false,
     lines: [],
-    font_size: 24,
+    font_size: 20,
     font_weight: '400',
     color: '#000000',
     opacity: 0.1,
     rotation: 45,
-    spacing: 150,
+    spacing: 200,
   });
   const [preview, setPreview] = useState('');
 
@@ -114,7 +116,7 @@ export default function WatermarkSettingsPage() {
           description="配置水印内容、显示样式并预览浅色与深色背景效果。"
         />
         <PageSurface className="flex min-h-48 items-center justify-center p-5">
-          <Loader className="h-8 w-8 animate-spin" />
+          <Loading />
         </PageSurface>
       </PageShell>
     );
@@ -178,12 +180,16 @@ export default function WatermarkSettingsPage() {
               <div className="space-y-2">
                 <Label>颜色</Label>
                 <div className="flex items-center gap-2">
-                  <input
-                    type="color"
+                  <ColorPicker
+                    disabledAlpha
+                    format="hex"
                     value={config.color}
-                    onChange={(e) => setConfig({ ...config, color: e.target.value })}
-                    className="w-10 h-10 border rounded cursor-pointer"
-                  />
+                    onChange={(value) => setConfig({ ...config, color: value.toHexString() })}
+                  >
+                    <Button variant="outline" size="icon-lg" aria-label="选择水印颜色">
+                      <span aria-hidden="true" className="size-5 rounded-sm border" style={{ backgroundColor: config.color }} />
+                    </Button>
+                  </ColorPicker>
                   <Input
                     type="text"
                     value={config.color}
@@ -262,13 +268,15 @@ export default function WatermarkSettingsPage() {
                 <h3 className="text-sm font-medium">水印行</h3>
                 <Popover>
                   <PopoverTrigger asChild>
-                    <button
+                    <Button
                       type="button"
-                      className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="size-6 text-muted-foreground"
                       aria-label="查看水印变量说明"
                     >
                       <Info className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-80">
                     <div className="space-y-3">

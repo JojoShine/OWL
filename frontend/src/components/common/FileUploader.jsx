@@ -1,5 +1,6 @@
 
-import { useState, useRef } from 'react';
+import { useState } from 'react';
+import { Upload as AntUpload } from 'antd';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Upload, X } from 'lucide-react';
@@ -29,19 +30,16 @@ export default function FileUploader({
   accept = 'image/*',
 }) {
   const [uploading, setUploading] = useState(false);
-  const fileInputRef = useRef(null);
 
-  const handleFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    // 验证文件大小
+  const beforeUpload = (file) => {
     if (file.size > maxSize * 1024 * 1024) {
       toast.error(`文件大小不能超过 ${maxSize}MB`);
-      return;
+      return AntUpload.LIST_IGNORE;
     }
+    return true;
+  };
 
+  const uploadFile = async ({ file, onSuccess, onError }) => {
     setUploading(true);
     try {
       // 上传文件到通用上传接口
@@ -53,19 +51,24 @@ export default function FileUploader({
         onUpload?.(path);
         toast.success('文件上传成功');
       }
+      onSuccess(response.data);
     } catch (error) {
       console.error('Upload error:', error);
       toast.requestError(error, '文件上传失败');
+      onError(error);
     } finally {
       setUploading(false);
     }
   };
 
-  const handleDelete = () => {
-    onUpload?.(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+  const uploadProps = {
+    accept,
+    'aria-label': `上传${label}`,
+    disabled: uploading,
+    showUploadList: false,
+    hasControlInside: true,
+    beforeUpload,
+    customRequest: uploadFile,
   };
 
   // 构造文件 URL - 使用流接口获取文件
@@ -86,8 +89,6 @@ export default function FileUploader({
   return (
     <div className="space-y-2">
       <Label>{label}</Label>
-      <input ref={fileInputRef} type="file" accept={accept} aria-label={`上传${label}`}
-        className="hidden" onChange={handleFileChange} disabled={uploading} />
 
       <div
         className={`
@@ -116,9 +117,11 @@ export default function FileUploader({
               </div>
             )}
             <div className="absolute inset-x-2 bottom-2 flex justify-center">
-              <Button type="button" variant="secondary" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-                <Upload className="size-4" />{uploading ? '上传中...' : '更换图片'}
-              </Button>
+              <AntUpload {...uploadProps}>
+                <Button type="button" variant="secondary" disabled={uploading}>
+                  <Upload className="size-4" />{uploading ? '上传中...' : '更换图片'}
+                </Button>
+              </AntUpload>
             </div>
             <Button
               aria-label={`移除${label}`}
@@ -126,23 +129,20 @@ export default function FileUploader({
               variant="destructive"
               size="icon"
               style={{ position: 'absolute', top: 8, right: 8 }}
-              onClick={handleDelete}
+              onClick={() => onUpload?.(null)}
               disabled={uploading}
             >
               <X className="w-4 h-4" />
             </Button>
           </>
         ) : (
-          <button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()} className="w-full flex flex-col items-center justify-center h-full cursor-pointer hover:bg-muted/50 transition">
-            <Upload className="w-8 h-8 text-muted-foreground mb-2" />
-            <span className="text-sm text-muted-foreground">
-              {uploading ? '上传中...' : '点击上传'}
-            </span>
-            <span className="text-xs text-muted-foreground mt-1">
-              最大 {maxSize}MB
-            </span>
-
-          </button>
+          <AntUpload {...uploadProps} styles={{ root: { display: 'block', height: '100%' }, trigger: { display: 'block', height: '100%' } }}>
+            <Button type="button" variant="ghost" disabled={uploading} className="!h-full w-full [&>.owl-button-content]:flex-col [&>.owl-button-content]:gap-1">
+              <Upload className="size-8 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">{uploading ? '上传中...' : '点击上传'}</span>
+              <span className="text-xs text-muted-foreground">最大 {maxSize}MB</span>
+            </Button>
+          </AntUpload>
         )}
       </div>
     </div>

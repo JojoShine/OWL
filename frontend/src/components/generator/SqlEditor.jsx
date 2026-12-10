@@ -1,3 +1,4 @@
+import { Table } from 'antd';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState } from 'react';
@@ -288,42 +289,22 @@ export default function SqlEditor({ value, onChange, onFieldsGenerated }) {
                 预览数据（前10条）
               </h4>
             </div>
-            <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
-              <table className="min-w-full divide-y divide-border">
-                <thead className="sticky top-0 bg-muted/60">
-                  <tr>
-                    {Object.keys(previewData[0]).map((key) => (
-                      <th
-                        key={key}
-                        className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                      >
-                        {key}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border bg-card">
-                  {previewData.map((row, idx) => (
-                    <tr key={idx} className="hover:bg-muted/30">
-                      {Object.values(row).map((value, colIdx) => (
-                        <td
-                          key={colIdx}
-                          className="whitespace-nowrap px-4 py-2 text-sm text-foreground"
-                        >
-                          {value === null ? (
-                            <span className="italic text-muted-foreground">null</span>
-                          ) : typeof value === 'object' ? (
-                            JSON.stringify(value)
-                          ) : (
-                            String(value)
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table
+              size="small"
+              pagination={false}
+              rowKey="index"
+              dataSource={previewData.map((values, index) => ({ values, index }))}
+              scroll={{ x: 'max-content', y: 300 }}
+              columns={Object.keys(previewData[0]).map((key) => ({
+                key,
+                title: key,
+                render: (_, { values }) => {
+                  const value = values[key];
+                  if (value === null) return <span className="italic text-muted-foreground">null</span>;
+                  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+                },
+              }))}
+            />
           </div>
         )}
       </CardContent>

@@ -37,6 +37,7 @@ afterEach(() => {
 });
 
 it.each([
+  [400, { message: '验证码错误或已过期' }, {}, '验证码错误或已过期'],
   [401, { message: '用户名或密码错误' }, {}, '用户名或密码错误'],
   [429, 'Too many requests', { 'retry-after': '400' }, '请求过于频繁，请在 6 分 40 秒后重试。'],
   [500, { message: 'SQL connection failed' }, {}, '服务器出错，请稍后重试'],

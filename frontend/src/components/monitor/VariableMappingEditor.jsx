@@ -1,4 +1,4 @@
-
+import { Table, Tag } from 'antd';
 import React from 'react';
 import { Label } from '@/components/ui/label';
 import {
@@ -8,15 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { useNativeTable } from '@/components/common/native-table';
 import { Input } from '@/components/ui/input';
 
 // 可用的数据字段路径（针对API监控）
@@ -56,6 +48,85 @@ export default function VariableMappingEditor({ variableSchema = [], value = {},
     handleFieldChange(variableName, customPath);
   };
 
+  const tableProps = useNativeTable({
+    data: variableSchema,
+    rowKey: "name",
+
+    columns: [
+      {
+        key: 0,
+        label: "模板变量",
+        headerClassName: "w-[150px]",
+        render: (_, schema) => <code className="text-xs bg-muted px-2 py-1 rounded">
+            {`{{${schema.name}}}`}
+          </code>,
+      },
+      {
+        key: 1,
+        label: "类型",
+        headerClassName: "w-[120px]",
+        render: (_, schema) => <Tag variant="outlined">
+            {schema.type || 'string'}
+          </Tag>,
+      },
+      {
+        key: 2,
+        label: "必填",
+        headerClassName: "w-[80px]",
+        render: (_, schema) => schema.required ? (
+            <Tag variant="outlined" color="error">必填</Tag>
+          ) : (
+            <Tag variant="outlined">可选</Tag>
+          ),
+      },
+      {
+        key: 3,
+        label: "描述",
+        cellClassName: "text-sm text-muted-foreground",
+        render: (_, schema) => schema.description || schema.label || '-',
+      },
+      {
+        key: 4,
+        label: "数据字段路径",
+        headerClassName: "w-[250px]",
+        render: (_, schema) => value[schema.name] && !AVAILABLE_FIELDS.find(f => f.value === value[schema.name]) && value[schema.name] !== '__custom__' ? (
+            // 显示自定义输入框
+            <Input
+              value={value[schema.name] || ''}
+              onChange={(e) => handleCustomValueChange(schema.name, e.target.value)}
+              placeholder="例如: data.field"
+              className="h-8 text-xs font-mono"
+            />
+          ) : (
+            <Select
+              value={value[schema.name] || ''}
+              onValueChange={(val) => {
+                if (val === '__custom__') {
+                  handleCustomValueChange(schema.name, '');
+                } else {
+                  handleFieldChange(schema.name, val);
+                }
+              }}
+            >
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue placeholder="选择字段" />
+              </SelectTrigger>
+              <SelectContent>
+                {AVAILABLE_FIELDS.map((field) => (
+                  <SelectItem key={field.value} value={field.value} className="text-xs">
+                    <div className="flex items-center justify-between gap-4">
+                      <code className="font-mono">{field.label}</code>
+                      <span className="text-muted-foreground">{field.description}</span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ),
+      },
+    ],
+  });
+
   if (!variableSchema || variableSchema.length === 0) {
     return (
       <div className="text-center py-4 text-muted-foreground text-sm border border-dashed rounded">
@@ -74,79 +145,7 @@ export default function VariableMappingEditor({ variableSchema = [], value = {},
       </div>
 
       <div className="border rounded-lg overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[150px]">模板变量</TableHead>
-              <TableHead className="w-[120px]">类型</TableHead>
-              <TableHead className="w-[80px]">必填</TableHead>
-              <TableHead>描述</TableHead>
-              <TableHead className="w-[250px]">数据字段路径</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {variableSchema.map((schema) => (
-              <TableRow key={schema.name}>
-                <TableCell>
-                  <code className="text-xs bg-muted px-2 py-1 rounded">
-                    {`{{${schema.name}}}`}
-                  </code>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="outline" className="text-xs">
-                    {schema.type || 'string'}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {schema.required ? (
-                    <Badge variant="destructive" className="text-xs">必填</Badge>
-                  ) : (
-                    <Badge variant="secondary" className="text-xs">可选</Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {schema.description || schema.label || '-'}
-                </TableCell>
-                <TableCell>
-                  {value[schema.name] && !AVAILABLE_FIELDS.find(f => f.value === value[schema.name]) && value[schema.name] !== '__custom__' ? (
-                    // 显示自定义输入框
-                    <Input
-                      value={value[schema.name] || ''}
-                      onChange={(e) => handleCustomValueChange(schema.name, e.target.value)}
-                      placeholder="例如: data.field"
-                      className="h-8 text-xs font-mono"
-                    />
-                  ) : (
-                    <Select
-                      value={value[schema.name] || ''}
-                      onValueChange={(val) => {
-                        if (val === '__custom__') {
-                          handleCustomValueChange(schema.name, '');
-                        } else {
-                          handleFieldChange(schema.name, val);
-                        }
-                      }}
-                    >
-                      <SelectTrigger className="h-8 text-xs">
-                        <SelectValue placeholder="选择字段" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {AVAILABLE_FIELDS.map((field) => (
-                          <SelectItem key={field.value} value={field.value} className="text-xs">
-                            <div className="flex items-center justify-between gap-4">
-                              <code className="font-mono">{field.label}</code>
-                              <span className="text-muted-foreground">{field.description}</span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <Table {...tableProps} />
       </div>
 
       <div className="text-xs text-muted-foreground space-y-1 bg-muted/50 p-3 rounded">

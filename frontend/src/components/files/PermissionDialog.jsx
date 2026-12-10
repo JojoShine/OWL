@@ -1,13 +1,8 @@
+import { Button as AntButton, Modal, Table } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useCallback, useState, useEffect } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import {
@@ -19,13 +14,15 @@ import {
 } from '@/components/ui/select';
 import { toast } from '@/components/ui/toast';
 import { fileApi, folderApi, roleApi, filePermissionApi } from '@/lib/api';
-import { Trash2, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 export default function PermissionDialog({ open, onClose, item, isFolder }) {
   const [permissions, setPermissions] = useState([]);
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [inherit, setInherit] = useState(true);
+  const [permissionToDelete, setPermissionToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Form state for adding permission (roles only)
   const [selectedRoleId, setSelectedRoleId] = useState('');
@@ -92,24 +89,26 @@ export default function PermissionDialog({ open, onClose, item, isFolder }) {
     }
   };
 
-  const handleDeletePermission = async (permissionId) => {
-    if (!window.confirm('确定要删除此权限吗？')) {
-      return;
-    }
+  const handleDeletePermission = async () => {
+    if (permissionToDelete === null || loading || deleting) return;
 
     try {
-      setLoading(true);
-      await filePermissionApi.deletePermission(permissionId);
-
+      setDeleting(true);
+      await filePermissionApi.deletePermission(permissionToDelete);
+      setPermissionToDelete(null);
       toast.success('权限删除成功');
-
       await loadPermissions();
     } catch (error) {
       console.error('Failed to delete permission:', error);
       toast.requestError(error, '删除权限失败');
     } finally {
-      setLoading(false);
+      setDeleting(false);
     }
+  };
+
+  const closePermissions = () => {
+    setPermissionToDelete(null);
+    onClose();
   };
 
   const handleInheritChange = async () => {
@@ -148,15 +147,19 @@ export default function PermissionDialog({ open, onClose, item, isFolder }) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>权限管理</DialogTitle>
-          <DialogDescription>
-            管理{isFolder ? '文件夹' : '文件'}的访问权限
-          </DialogDescription>
-        </DialogHeader>
-
+    <>
+      <Modal
+        panelRef={connectModalDescription}
+        open={open}
+        onCancel={closePermissions}
+        title="权限管理"
+        width={672}
+        centered
+        destroyOnHidden
+        styles={{ body: { maxHeight: 'calc(90dvh - 112px)', overflowY: 'auto' } }}
+        footer={null}
+      >
+        <p data-modal-description className="mb-4 text-sm text-muted-foreground">管理{isFolder ? '文件夹' : '文件'}的访问权限</p>
         <div className="space-y-6">
           {/* Inheritance Setting */}
           <div className="rounded-lg border bg-muted/40 p-4">
@@ -232,45 +235,60 @@ export default function PermissionDialog({ open, onClose, item, isFolder }) {
           {/* Permissions List */}
           <div className="rounded-lg border p-4">
             <h3 className="font-medium mb-4 text-foreground">当前权限</h3>
-            {permissions.length === 0 ? (
-              <EmptyState title="暂无权限设置" description="当前项目尚未配置独立权限" compact />
-            ) : (
-              <div className="space-y-2">
-                {permissions.map((perm) => (
-                  <div
-                    key={perm.id}
-                    className="flex items-center justify-between rounded-md bg-muted/60 p-3"
-                  >
-                    <div className="flex-1">
-                      <div className="font-medium text-sm text-foreground">
-                        {getDisplayName(perm)}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {perm.user ? '用户' : '角色'} ·{' '}
-                        {getPermissionLabel(perm.permission)}
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => handleDeletePermission(perm.id)}
-                      disabled={loading}
-                      className="rounded p-2 text-destructive transition-colors hover:bg-destructive/10"
-                      title="删除权限"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <Table
+              size="small"
+              pagination={false}
+              rowKey="id"
+              dataSource={permissions}
+              scroll={{ x: 'max-content' }}
+              loading={loading}
+              locale={{ emptyText: <EmptyState title="暂无权限设置" description="当前项目尚未配置独立权限" compact /> }}
+              columns={[
+                { title: '授权对象', key: 'subject', render: (_, permission) => getDisplayName(permission) },
+                { title: '类型', key: 'type', render: (_, permission) => permission.user ? '用户' : '角色' },
+                { title: '权限', dataIndex: 'permission', render: getPermissionLabel },
+                {
+                  title: '操作',
+                  key: 'actions',
+                  align: 'right',
+                  render: (_, permission) => (
+                    <AntButton type="link" danger size="small" autoInsertSpace={false} disabled={loading}
+                      title="删除权限" aria-label={`删除 ${getDisplayName(permission)} 的权限`}
+                      onClick={() => setPermissionToDelete(permission.id)}>
+                      删除
+                    </AntButton>
+                  ),
+                },
+              ]}
+            />
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>
+            <Button variant="outline" onClick={closePermissions}>
               关闭
             </Button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+      <Modal
+        panelRef={connectModalDescription}
+        open={open && permissionToDelete !== null}
+        title="删除权限"
+        width={425}
+        centered
+        closable={false}
+        keyboard={!deleting}
+        mask={{ closable: !deleting }}
+        okText="删除"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        cancelButtonProps={{ disabled: deleting }}
+        confirmLoading={deleting}
+        onCancel={() => setPermissionToDelete(null)}
+        onOk={handleDeletePermission}
+      >
+        <p data-modal-description>确定要删除此权限吗？</p>
+      </Modal>
+    </>
   );
 }

@@ -1,9 +1,11 @@
-
 import { useState, useEffect } from 'react';
+import { Card, Empty, Statistic, Typography } from 'antd';
 import DashboardCard from '@/components/dashboard/DashboardCard';
 import { dashboardWidgetApi } from '@/lib/api';
 import { PageShell } from '@/components/layout/page-shell';
 import { useAppShellData } from '@/contexts/AppShellDataContext';
+
+const CHART_GRID = 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3';
 
 function hasPath(menus, targetPath) {
   for (const menu of menus) {
@@ -43,8 +45,6 @@ export default function DashboardPage() {
 
   const metricWidgets = widgets.filter(({ widget }) => widget.widget_type === 'metric');
   const chartWidgets = widgets.filter(({ widget }) => widget.widget_type === 'chart');
-  const metricCount = metricWidgets.length || 5;
-
   // 根据数量选择合适的列数
   const getMetricCols = (count) => {
     if (count <= 3) return 'grid-cols-1 md:grid-cols-3';
@@ -56,21 +56,15 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <PageShell className="space-y-4 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-4 lg:space-y-0">
+      <PageShell className="space-y-4">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="animate-pulse rounded-lg border bg-card p-4">
-              <div className="mb-2 h-4 w-1/2 rounded bg-muted"></div>
-              <div className="h-7 rounded bg-muted"></div>
-            </div>
+            <Card key={i} size="small" loading />
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:auto-rows-fr lg:grid-cols-3">
+        <div className={CHART_GRID}>
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="flex animate-pulse flex-col rounded-lg border bg-card p-4 lg:h-full lg:min-h-0">
-              <div className="mb-3 h-5 w-1/3 rounded bg-muted"></div>
-              <div className="h-60 rounded bg-muted lg:min-h-0 lg:flex-1"></div>
-            </div>
+            <Card key={i} size="small" className="min-h-64" loading />
           ))}
         </div>
       </PageShell>
@@ -82,31 +76,28 @@ export default function DashboardPage() {
   }
 
   return (
-    <PageShell className="space-y-4 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-4 lg:space-y-0">
-      {/* 数字指标行 */}
+    <PageShell className="space-y-4">
       {metricWidgets.length > 0 && (
-        <div className={`grid shrink-0 ${getMetricCols(metricWidgets.length)} gap-3`}>
+        <div className={`grid ${getMetricCols(metricWidgets.length)} gap-3`}>
           {metricWidgets.map(({ widget, data, error }) => {
             const value = data?.[0]?.[widget.data_key] ?? '-';
             return (
-              <div key={widget.id} className="rounded-lg border bg-card p-4">
-                <p className="text-sm text-muted-foreground mb-1">{widget.title}</p>
-                <h3 className="tabular-data text-2xl font-semibold tracking-tight">
-                  {value}
-                  {widget.unit && (
-                    <span className="text-base font-normal ml-1 text-muted-foreground">{widget.unit}</span>
-                  )}
-                </h3>
-                {error && <p className="text-xs text-destructive mt-2">{error}</p>}
-              </div>
+              <Card key={widget.id} size="small" className="min-w-0">
+                <Statistic
+                  title={widget.title}
+                  value={value}
+                  className="tabular-data"
+                  suffix={widget.unit && <Typography.Text type="secondary">{widget.unit}</Typography.Text>}
+                />
+                {error && <Typography.Text type="danger">{error}</Typography.Text>}
+              </Card>
             );
           })}
         </div>
       )}
 
-      {/* 图表网格 */}
       {chartWidgets.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:auto-rows-fr lg:grid-cols-3">
+        <div className={CHART_GRID}>
           {chartWidgets.map(({ widget, data, error }) => (
             <DashboardCard
               key={widget.id}
@@ -119,6 +110,11 @@ export default function DashboardPage() {
             />
           ))}
         </div>
+      )}
+      {widgets.length === 0 && (
+        <Card>
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无概览组件" />
+        </Card>
       )}
     </PageShell>
   );

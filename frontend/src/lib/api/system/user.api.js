@@ -5,7 +5,7 @@ export const userApi = {
   getUsers: (params, config) => axios.get('/users', { params, ...config }),
 
   // 获取用户详情
-  getUser: (id) => axios.get(`/users/${id}`),
+  getUser: (id, config) => axios.get(`/users/${id}`, config),
 
   // 创建用户
   createUser: (data, config) => axios.post('/users', data, config),

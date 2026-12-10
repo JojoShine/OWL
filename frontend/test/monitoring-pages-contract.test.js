@@ -57,25 +57,17 @@ describe('monitoring page design contract', () => {
   });
 
   it('keeps decorative metrics neutral while retaining semantic series, method, and alert colors', () => {
-    const metric = read('src/components/dashboard/CountMetric.jsx');
+    const metric = read('src/pages/dashboard/index.jsx');
     expect(metric).not.toMatch(/bg-(blue|purple|cyan)-/);
     expect(metric).toContain('tabular-data');
-    expect(read('src/components/dashboard/DashboardCard.jsx')).toContain('const CHART_COLORS');
-    expect(read('src/components/monitor/ApiMonitorTable.jsx')).toContain("PATCH: 'bg-purple-100");
-    expect(read('src/pages/monitor/alerts/index.jsx')).toContain("critical: { className: 'bg-red-100");
+    expect(read('src/components/monitor/ApiMonitorTable.jsx')).toContain("PATCH: 'purple'");
+    expect(read('src/pages/monitor/alerts/index.jsx')).toContain("critical: { color: 'error'");
   });
 
   it('uses resolved theme tokens for monitoring chart structure colors', () => {
     const monitor = read('src/pages/monitor/index.jsx');
-    const dashboardCard = read('src/components/dashboard/DashboardCard.jsx');
 
     expect(monitor).not.toMatch(/hsl\((?:var\(--|--)/);
     expect(monitor).toContain("backgroundColor: 'var(--card)'");
-    expect(dashboardCard).toContain('const { resolvedTheme } = useTheme()');
-    expect(dashboardCard).toContain("attributeFilter: ['class']");
-    expect(dashboardCard).toContain('rootThemeVersion');
-    expect(dashboardCard).toContain("getTailwindColor('--popover')");
-    expect(dashboardCard).toContain("const CHART_COLORS = ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5']");
-    expect(dashboardCard).not.toContain("theme === 'dark'");
   });
 });

@@ -3,33 +3,56 @@ import { Palette, RotateCcw } from 'lucide-react';
 import { useAppearance } from '@/contexts/AppearanceContext';
 import { SCENE_THEMES } from '@/lib/theme/presets';
 import { Button } from '@/components/ui/button';
+import { useTheme } from './theme-provider';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
   DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 
 export function ColorThemeToggle() {
-  const { sceneTheme, setSceneTheme, resetSceneTheme, mounted, isPersonal } = useAppearance();
+  const { sceneTheme, setSceneTheme, resetSceneTheme, sidebarColorMode, setSidebarColorMode, mounted, isPersonal } = useAppearance();
+  const { resolvedTheme, setTheme } = useTheme();
   const current = SCENE_THEMES.find((scene) => scene.value === sceneTheme);
+  const dark = resolvedTheme === 'dark';
+  const label = dark ? '外观：深色' : `外观：浅色，${current.label}`;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" disabled={!mounted} aria-label={`应用场景：${current.label}`} title={`应用场景：${current.label}`} className="text-muted-foreground hover:text-foreground">
-          <Palette className="h-4 w-4" />
+        <Button variant="ghost" size="icon" disabled={!mounted} aria-label={label} title={label} aria-haspopup="menu" className="text-muted-foreground hover:text-foreground">
+          <Palette aria-hidden="true" className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <div className="px-2 py-2"><p className="text-sm font-medium">应用场景</p><p className="mt-1 text-xs text-muted-foreground">选择适合当前项目的视觉主题</p></div>
-        <DropdownMenuRadioGroup value={sceneTheme} onValueChange={setSceneTheme}>
-          {SCENE_THEMES.map((scene) => (
-            <DropdownMenuRadioItem key={scene.value} value={scene.value} className="gap-3 py-2.5">
-              <span aria-hidden="true" className="h-7 w-7 shrink-0 rounded-md border border-black/5" style={{ backgroundColor: scene.color }} />
-              <span><span className="block font-medium">{scene.label}</span><span className="block text-xs text-muted-foreground">{scene.description}</span></span>
-            </DropdownMenuRadioItem>
-          ))}
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuLabel>显示模式</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={resolvedTheme} onValueChange={setTheme}>
+          <DropdownMenuRadioItem value="light">浅色</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">深色</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={!isPersonal} onSelect={resetSceneTheme}><RotateCcw className="h-4 w-4" />恢复项目默认</DropdownMenuItem>
+        {!dark && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>配色</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={sceneTheme} onValueChange={setSceneTheme}>
+              {SCENE_THEMES.map((scene) => (
+                <DropdownMenuRadioItem key={scene.value} value={scene.value}>
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden="true" className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: scene.color }} />
+                    {scene.label}
+                  </span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuItem disabled={!isPersonal} onSelect={resetSceneTheme}>
+              <RotateCcw className="h-4 w-4" />恢复项目默认
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>侧栏背景</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={sidebarColorMode} onValueChange={setSidebarColorMode}>
+              <DropdownMenuRadioItem value="selected">仅选中项</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="full">整个侧栏</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

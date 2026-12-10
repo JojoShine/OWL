@@ -1,3 +1,5 @@
+import { Modal } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
@@ -15,8 +17,8 @@ import { folderApi, fileApi } from '@/lib/api';
 import { formatFileSize } from '@/lib/utils/file';
 import { toast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
 import { PageHeader, PageShell, PageSurface, PageToolbar, PageWorkspace } from '@/components/layout/page-shell';
 import FileList from '@/components/files/FileList';
 import { useListQuery } from '@/lib/hooks/use-list-query';
@@ -351,14 +353,13 @@ export default function FilesPage() {
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <SearchFilter
-            variant="toolbar"
-            fields={FILE_SEARCH_FIELDS}
-            values={searchValues}
-            onChange={setSearchValues}
-            onSearch={handleSearch}
-            onReset={handleReset}
-            rightActions={(
+          <BetaSchemaForm {...queryFormProps({
+            fields: FILE_SEARCH_FIELDS,
+            values: searchValues,
+            onChange: setSearchValues,
+            onSearch: handleSearch,
+            onReset: handleReset,
+            rightActions: (
               <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
                 <Button
                   variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
@@ -375,8 +376,8 @@ export default function FilesPage() {
                   <ListIcon />
                 </Button>
               </div>
-            )}
-          />
+            ),
+          })} />
         </div>
         </PageToolbar>
 
@@ -387,6 +388,7 @@ export default function FilesPage() {
           files={filteredFiles}
           currentFolder={currentFolderInfo}
           viewMode={viewMode}
+          onRefresh={handleRefresh}
           loading={loading}
           onFolderClick={handleFolderClick}
           onFileClick={handleFileClick}
@@ -432,20 +434,23 @@ export default function FilesPage() {
           file={currentFile}
         />
       )}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={confirmDialogOpen}
-        onOpenChange={setConfirmDialogOpen}
-        onConfirm={handleConfirmDelete}
         title="确认删除"
-        description={
-          itemToDelete
-            ? `确定要删除 "${itemToDelete.isFolder ? itemToDelete.item.name : itemToDelete.item.original_name}" 吗？此操作无法撤销。`
-            : ''
-        }
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setConfirmDialogOpen(false)}
+        onOk={() => { handleConfirmDelete(); setConfirmDialogOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{itemToDelete
+            ? `确定要删除 "${itemToDelete.isFolder ? itemToDelete.item.name : itemToDelete.item.original_name}" 吗？此操作无法撤销。`
+            : ''}</p>
+      </Modal>
       {renameDialogOpen && (
         <RenameDialog
           open={renameDialogOpen}

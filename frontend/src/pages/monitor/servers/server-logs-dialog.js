@@ -1,16 +1,9 @@
-
+import { Table, Modal, Tag } from 'antd';
 import { useCallback, useState, useEffect } from 'react';
 import { serverMonitorApi } from '@/lib/api';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
-import { DataTable } from '@/components/common/DataTable';
+import { useNativeTable } from '@/components/common/native-table';
 import { CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
 
 export default function ServerLogsDialog({ open, onOpenChange, server }) {
@@ -62,10 +55,9 @@ export default function ServerLogsDialog({ open, onOpenChange, server }) {
   const getStatusBadge = (log) => {
     if (log.check_status === 'failed') {
       return (
-        <Badge variant="destructive" className="gap-1">
-          <XCircle className="h-3 w-3" />
+        <Tag variant="outlined" color="error" icon={<XCircle size={12} />}>
           失败
-        </Badge>
+        </Tag>
       );
     }
     
@@ -73,18 +65,16 @@ export default function ServerLogsDialog({ open, onOpenChange, server }) {
     const hasAlert = log.cpu_usage > 90 || log.memory_usage > 90 || log.disk_usage > 90;
     if (hasAlert) {
       return (
-        <Badge variant="destructive" className="gap-1">
-          <AlertTriangle className="h-3 w-3" />
+        <Tag variant="outlined" color="error" icon={<AlertTriangle size={12} />}>
           告警
-        </Badge>
+        </Tag>
       );
     }
     
     return (
-      <Badge variant="success" className="gap-1">
-        <CheckCircle className="h-3 w-3" />
+      <Tag variant="outlined" color="success" icon={<CheckCircle size={12} />}>
         正常
-      </Badge>
+      </Tag>
     );
   };
 
@@ -174,27 +164,30 @@ export default function ServerLogsDialog({ open, onOpenChange, server }) {
     },
   ];
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] max-w-6xl flex-col overflow-hidden">
-        <DialogHeader>
-          <DialogTitle>
-            {server?.name} - 监控历史
-          </DialogTitle>
-        </DialogHeader>
+  const tableProps = useNativeTable({
+    columns,
+    data: logs,
+    loading,
+    pagination,
+    onPageChange: handlePageChange,
+    onPageSizeChange: handlePageSizeChange,
+    pageSizeOptions: [10, 20, 50, 100],
+  });
 
-        <div className="mt-4 flex-1 overflow-auto rounded-lg border">
-          <DataTable
-            columns={columns}
-            data={logs}
-            loading={loading}
-            pagination={pagination}
-            onPageChange={handlePageChange}
-            onPageSizeChange={handlePageSizeChange}
-            pageSizeOptions={[10, 20, 50, 100]}
-          />
-        </div>
-      </DialogContent>
-    </Dialog>
+  return (
+    <Modal
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      title={<>{server?.name} - 监控历史</>}
+      width={1152}
+      centered
+      destroyOnHidden
+      styles={{ body: { maxHeight: 'calc(90vh - 112px)', overflowY: 'auto' } }}
+      footer={null}
+    >
+      <div className="mt-4 flex-1 overflow-auto rounded-lg border">
+        <Table {...tableProps} />
+      </div>
+    </Modal>
   );
 }

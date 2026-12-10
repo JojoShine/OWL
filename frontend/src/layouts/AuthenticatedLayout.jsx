@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import RequireAuth from '@/components/auth/require-auth';
 import Sidebar from '@/components/layout/sidebar';
 import Header from '@/components/layout/header';
+import OpenedPageTabs from '@/components/layout/opened-page-tabs';
 import PageBreadcrumbs from '@/components/layout/breadcrumbs';
 import { CombinedProviders } from '@/contexts/CombinedProviders';
 import WatermarkRenderer from '@/components/common/watermark/watermark-renderer';
@@ -68,6 +69,7 @@ export default function AuthenticatedLayout({ children }) {
               if (isDesktop) setDesktopNavCollapsed((collapsed) => !collapsed);
               else setMobileNavOpen((open) => !open);
             }} />
+            <OpenedPageTabs />
             <main className="min-h-0 flex-1 overflow-y-auto bg-background p-4 md:p-5 lg:px-4">
               <PageBreadcrumbs />
               {children}

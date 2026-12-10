@@ -1,19 +1,22 @@
-
+import { ProTable } from '@ant-design/pro-components/table';
+import { Button as AntButton, Modal, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from '@/lib/navigation';
 import { apiBuilderApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Plus, Edit, Trash2, Key, Play } from 'lucide-react';
+import { Plus, Key } from 'lucide-react';
 import { toast } from '@/components/ui/toast';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import ApiKeysDialog from '@/components/api-builder/api-keys-dialog';
 import TestInterfaceDialog from '@/components/api-builder/test-interface-dialog';
 import { getFullApiUrl } from '@/lib/utils/api-url';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { DataTable } from '@/components/common/DataTable';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { useProTableProps } from '@/components/common/native-table';
 import { PageHeader, PageShell, PageSurface, PageToolbar, PageWorkspace } from '@/components/layout/page-shell';
 import { useListQuery } from '@/lib/hooks/use-list-query';
+
+const actionColumn = { key: 'interface-actions', width: 244, minWidth: 244, disable: false, fixed: 'right' };
 
 // 格式化日期的辅助函数
 const formatDate = (dateString) => {
@@ -111,23 +114,22 @@ export default function ApiBuilderPage() {
 
   const getStatusBadge = (status) => {
     return (
-      <Badge variant={status === 'active' ? 'default' : 'secondary'}>
+      <Tag variant="outlined" color={status === 'active' ? 'success' : 'default'}>
         {status === 'active' ? '启用' : '禁用'}
-      </Badge>
+      </Tag>
     );
   };
 
   const getMethodBadge = (method) => {
     const colors = {
-      GET: 'bg-muted text-foreground',
-      POST: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-      PUT: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-      DELETE: 'bg-destructive/10 text-destructive',
+      GET: 'blue',
+      POST: 'green',
+      PUT: 'gold',
+      DELETE: 'red',
+      PATCH: 'purple',
     };
     return (
-      <span className={`px-2 py-1 rounded text-xs font-medium ${colors[method] || colors.GET}`}>
-        {method}
-      </span>
+      <Tag variant="outlined" color={colors[method]}>{method}</Tag>
     );
   };
 
@@ -155,27 +157,39 @@ export default function ApiBuilderPage() {
     {
       key: 'name',
       label: '接口名称',
-      cellClassName: 'font-medium'
+      minWidth: 120,
+      cellClassName: 'font-medium',
+      render: (value) => <span className="[overflow-wrap:anywhere]">{value ?? '-'}</span>
     },
     {
       key: 'endpoint',
       label: '端点',
+      minWidth: 160,
       cellClassName: 'font-mono text-sm',
-      render: (value) => getFullApiUrl(value)
+      render: (value) => {
+        const url = getFullApiUrl(value);
+        return <span className="line-clamp-2 [overflow-wrap:anywhere]" title={url}>{url}</span>;
+      }
     },
     {
       key: 'version',
       label: '版本',
+      width: 80,
+      minWidth: 80,
       render: (value) => `V${value}`
     },
     {
       key: 'method',
       label: '请求方式',
+      width: 108,
+      minWidth: 108,
       render: (value) => getMethodBadge(value)
     },
     {
       key: 'status',
       label: '状态',
+      width: 88,
+      minWidth: 88,
       render: (value, record) => (
         <button
           onClick={() => handleStatusChange(record.id, value === 'active' ? 'inactive' : 'active')}
@@ -188,10 +202,31 @@ export default function ApiBuilderPage() {
     {
       key: 'createdAt',
       label: '创建时间',
+      width: 176,
+      minWidth: 176,
       cellClassName: 'text-sm text-muted-foreground',
       render: (value, record) => formatDate(value || record.created_at)
     }
   ];
+
+  const tableProps = useProTableProps({
+    onRefresh: fetchInterfaces,
+    columns,
+    data: interfaces,
+    loading: isLoading,
+    pagination,
+    onPageChange: (page) => setPagination((prev) => ({ ...prev, page })),
+    onPageSizeChange: (pageSize) => setPagination((prev) => ({ ...prev, pageSize, page: 1 })),
+    actionColumn,
+    actions: (interface_) => (
+      <>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleTest(interface_)}>测试</AntButton>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleManageKeys(interface_)}>调用说明</AntButton>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleEdit(interface_.id)}>编辑</AntButton>
+        <AntButton type="link" danger size="small" autoInsertSpace={false} onClick={() => handleDelete(interface_)}>删除</AntButton>
+      </>
+    ),
+  });
 
   return (
     <PageShell>
@@ -214,79 +249,43 @@ export default function ApiBuilderPage() {
       <PageWorkspace>
         <PageToolbar>
           {/* 搜索栏 */}
-          <SearchFilter
-            fields={searchFields}
-            values={searchValues}
-            onChange={setSearchValues}
-            onSearch={handleSearch}
-            onReset={handleReset}
-          />
+          <BetaSchemaForm {...queryFormProps({
+            fields: searchFields,
+            values: searchValues,
+            onChange: setSearchValues,
+            onSearch: handleSearch,
+            onReset: handleReset,
+          })} />
         </PageToolbar>
 
         <PageSurface className="p-0">
-        {/* 接口列表 */}
-          <DataTable
-            columns={columns}
-            data={interfaces}
-            loading={isLoading}
-            pagination={pagination}
-            onPageChange={(page) => setPagination((prev) => ({ ...prev, page }))}
-            onPageSizeChange={(pageSize) => setPagination((prev) => ({ ...prev, pageSize, page: 1 }))}
-            actions={(interface_) => (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleTest(interface_)}
-                  title="测试接口"
-                >
-                  <Play className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleManageKeys(interface_)}
-                  title="调用说明"
-                >
-                  <Key className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleEdit(interface_.id)}
-                  title="编辑接口"
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDelete(interface_)}
-                  title="删除接口"
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </>
-            )}
+          <ProTable
+            {...tableProps}
+            columnsState={{ ...tableProps.columnsState, defaultValue: { [actionColumn.key]: { fixed: actionColumn.fixed } } }}
+            tableLayout="auto"
+            scroll={{ x: '100%' }}
           />
         </PageSurface>
       </PageWorkspace>
 
       {/* 删除确认对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={confirmDialogOpen}
-        onOpenChange={setConfirmDialogOpen}
-        onConfirm={handleConfirmDelete}
         title="确认删除接口"
-        description={
-          interfaceToDelete
-            ? `确定要删除接口 "${interfaceToDelete.name}" 吗？此操作无法撤销。`
-            : ''
-        }
-        confirmText="删除"
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
         cancelText="取消"
-        variant="destructive"
-      />
+        okButtonProps={{ danger: true }}
+        onCancel={() => setConfirmDialogOpen(false)}
+        onOk={() => { handleConfirmDelete(); setConfirmDialogOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{interfaceToDelete
+            ? `确定要删除接口 "${interfaceToDelete.name}" 吗？此操作无法撤销。`
+            : ''}</p>
+      </Modal>
 
       {/* API密钥管理对话框 */}
       {selectedInterface && (

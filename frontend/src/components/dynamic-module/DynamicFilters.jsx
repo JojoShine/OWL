@@ -1,5 +1,6 @@
 
-import { SearchFilter } from '@/components/common/SearchFilter';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
 
 const getSearchFieldType = (component) => {
   switch (component) {
@@ -73,13 +74,12 @@ export function DynamicFilters({ fields = [], filters = {}, onChange, onSearch, 
   };
 
   return (
-    <SearchFilter
-      variant="toolbar"
-      fields={searchFields}
-      values={searchValues}
-      onChange={handleChange}
-      onSearch={onSearch}
-      onReset={handleReset}
-    />
+    <BetaSchemaForm {...queryFormProps({
+      fields: searchFields,
+      values: searchValues,
+      onChange: handleChange,
+      onSearch: onSearch,
+      onReset: handleReset,
+    })} />
   );
 }

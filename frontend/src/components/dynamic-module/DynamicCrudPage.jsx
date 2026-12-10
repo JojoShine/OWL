@@ -1,13 +1,11 @@
+import { Modal, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2, Download, Upload } from 'lucide-react';
-import { Pagination } from '@/components/ui/pagination';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
-import { Card } from '@/components/ui/card';
 import { PageHeader, PageShell, PageSurface, PageToolbar, PageWorkspace } from '@/components/layout/page-shell';
 import { toast } from '@/components/ui/toast';
 import { dynamicModuleApi } from '@/lib/api/dynamic-module.api';
@@ -526,113 +524,112 @@ export function DynamicCrudPage({ config }) {
         )}
       />
 
-      {/* 导入进度遮罩层 */}
-      {importLoading && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 px-4 backdrop-blur-sm">
-          <Card className="w-full max-w-[420px] p-6 shadow-lg">
-            <div className="space-y-4">
-              <div className="text-center">
-                <h3 className="text-lg font-semibold">数据导入中</h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {batchInfo.total > 1
-                    ? `正在提交第 ${batchInfo.current} / ${batchInfo.total} 批`
-                    : '正在处理您的文件，请稍候...'}
-                </p>
-              </div>
-              <Progress value={importProgress} className="h-2" />
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>
-                  {importProgress === 0 ? '准备中...' : importProgress === 100 ? '处理完成' : `${importProgress}%`}
-                </span>
-                {batchInfo.total > 1 && <span>已成功 {batchInfo.successCount} 条</span>}
-              </div>
-              {batchInfo.total > 1 && (
-                <p className="text-center text-xs text-muted-foreground">
-                  每批最多 {IMPORT_BATCH_SIZE} 条，单批超时 5 分钟自动中止
-                </p>
-              )}
-            </div>
-          </Card>
+      <Modal
+        open={importLoading}
+        title="数据导入中"
+        width={420}
+        centered
+        footer={null}
+        closable={false}
+        keyboard={false}
+        mask={{ closable: false }}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {batchInfo.total > 1
+              ? `正在提交第 ${batchInfo.current} / ${batchInfo.total} 批`
+              : '正在处理您的文件，请稍候...'}
+          </p>
+          <Progress value={importProgress} className="h-2" />
+          <div className="flex justify-between text-xs text-muted-foreground">
+            <span>{importProgress === 0 ? '准备中...' : importProgress === 100 ? '处理完成' : `${importProgress}%`}</span>
+            {batchInfo.total > 1 && <span>已成功 {batchInfo.successCount} 条</span>}
+          </div>
+          {batchInfo.total > 1 && (
+            <p className="text-center text-xs text-muted-foreground">
+              每批最多 {IMPORT_BATCH_SIZE} 条，单批超时 5 分钟自动中止
+            </p>
+          )}
         </div>
-      )}
+      </Modal>
 
-      {/* 导入结果 Dialog */}
-      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
-            <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0">
-              <DialogHeader className="px-6 pt-6 pb-4 flex-shrink-0">
-                <DialogTitle className="text-xl">导入结果</DialogTitle>
-                <DialogDescription className="text-base">
-                  {importResult?.message}
-                </DialogDescription>
-              </DialogHeader>
-
-              {importResult?.errors && importResult.errors.length > 0 && (
-                <>
-                  <div className="px-6 pb-2 flex-shrink-0">
-                    <div className="flex items-center justify-between">
-                      <p className="font-semibold text-sm text-destructive">
-                        共发现 {importResult.errors.length} 个错误
-                      </p>
-                    </div>
+      <Modal
+        panelRef={connectModalDescription}
+        open={importDialogOpen}
+        onCancel={() => setImportDialogOpen(false)}
+        title={<span className="text-xl">导入结果</span>}
+        width={896}
+        centered
+        destroyOnHidden
+        styles={{ body: { maxHeight: 'calc(85vh - 112px)', overflowY: 'auto' } }}
+        footer={null}
+      >
+        <p data-modal-description className="mb-4 text-sm text-muted-foreground text-base">{importResult?.message}</p>
+            {importResult?.errors && importResult.errors.length > 0 && (
+              <>
+                <div className="px-6 pb-2 flex-shrink-0">
+                  <div className="flex items-center justify-between">
+                    <p className="font-semibold text-sm text-destructive">
+                      共发现 {importResult.errors.length} 个错误
+                    </p>
                   </div>
+                </div>
 
-                  <div className="flex-1 overflow-y-auto px-6 pb-6 scrollbar-hide">
-                    <div className="space-y-2">
-                      {importResult.errors.map((error, idx) => {
-                        // 查找字段配置以获取中文注释
-                        const fieldConfig = config.fields?.find(f => f.name === error.field);
-                        const fieldLabel = fieldConfig?.label || fieldConfig?.formLabel || error.field;
+                <div className="flex-1 overflow-y-auto px-6 pb-6 scrollbar-hide">
+                  <div className="space-y-2">
+                    {importResult.errors.map((error, idx) => {
+                      // 查找字段配置以获取中文注释
+                      const fieldConfig = config.fields?.find(f => f.name === error.field);
+                      const fieldLabel = fieldConfig?.label || fieldConfig?.formLabel || error.field;
 
-                        return (
-                          <div
-                            key={idx}
-                            className="p-3 bg-destructive/10 rounded-lg border border-destructive/20 hover:bg-destructive/15 transition-colors"
-                          >
-                            <div className="flex items-start gap-3">
-                              <div className="flex-shrink-0 w-6 h-6 rounded-full bg-destructive/20 flex items-center justify-center text-destructive text-xs font-semibold mt-0.5">
-                                {idx + 1}
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3 bg-destructive/10 rounded-lg border border-destructive/20 hover:bg-destructive/15 transition-colors"
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="flex-shrink-0 w-6 h-6 rounded-full bg-destructive/20 flex items-center justify-center text-destructive text-xs font-semibold mt-0.5">
+                              {idx + 1}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-baseline gap-2 mb-1 flex-wrap">
+                                {error.row && (
+                                  <span className="font-semibold text-sm">
+                                    第 {error.row} 行
+                                  </span>
+                                )}
+                                {error.columnNum && (
+                                  <span className="text-xs text-muted-foreground">
+                                    第 {error.columnNum} 列
+                                  </span>
+                                )}
+                                {error.field && (
+                                  <Tag variant="outlined">
+                                    {fieldLabel}
+                                    {error.field !== fieldLabel && (
+                                      <span className="text-muted-foreground ml-1">({error.field})</span>
+                                    )}
+                                  </Tag>
+                                )}
                               </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-baseline gap-2 mb-1 flex-wrap">
-                                  {error.row && (
-                                    <span className="font-semibold text-sm">
-                                      第 {error.row} 行
-                                    </span>
-                                  )}
-                                  {error.columnNum && (
-                                    <span className="text-xs text-muted-foreground">
-                                      第 {error.columnNum} 列
-                                    </span>
-                                  )}
-                                  {error.field && (
-                                    <span className="text-xs bg-muted px-2 py-0.5 rounded">
-                                      {fieldLabel}
-                                      {error.field !== fieldLabel && (
-                                        <span className="text-muted-foreground ml-1">({error.field})</span>
-                                      )}
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-sm text-destructive break-words">
-                                  {error.message}
-                                </p>
-                              </div>
+                              <p className="text-sm text-destructive break-words">
+                                {error.message}
+                              </p>
                             </div>
                           </div>
-                        );
-                      })}
-                    </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                </>
-              )}
-
-              <div className="px-6 py-4 border-t flex-shrink-0">
-                <Button onClick={() => setImportDialogOpen(false)} className="w-full">
-                  确定
-                </Button>
-              </div>
-            </DialogContent>
-      </Dialog>
+                </div>
+              </>
+            )}
+            <div className="px-6 py-4 border-t flex-shrink-0">
+              <Button onClick={() => setImportDialogOpen(false)} className="w-full">
+                确定
+              </Button>
+            </div>
+      </Modal>
 
       <PageWorkspace>
         {/* 筛选器 */}
@@ -652,6 +649,7 @@ export function DynamicCrudPage({ config }) {
           {/* 数据表格 */}
           <DynamicTable
             data={data}
+            onRefresh={fetchData}
             fields={config.fields}
             loading={loading}
             onView={handleView}
@@ -659,6 +657,9 @@ export function DynamicCrudPage({ config }) {
             onDelete={handleDelete}
             selectedRows={selectedRows}
             onSelectRows={setSelectedRows}
+            pagination={pagination}
+            onPageChange={handlePageChange}
+            onPageSizeChange={handlePageSizeChange}
             features={{
               update: config.features?.update && canUpdate,
               delete: config.features?.delete && canDelete,
@@ -666,17 +667,6 @@ export function DynamicCrudPage({ config }) {
             }}
           />
 
-          {/* 分页 */}
-          {pagination.total > 0 && (
-            <Pagination
-              className="border-t px-4 py-3"
-              page={pagination.page}
-              total={pagination.total}
-              pageSize={pagination.pageSize}
-              onPageChange={handlePageChange}
-              onPageSizeChange={handlePageSizeChange}
-            />
-          )}
         </PageSurface>
       </PageWorkspace>
 
@@ -700,24 +690,38 @@ export function DynamicCrudPage({ config }) {
       />
 
       {/* 删除确认对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={deleteDialog.open}
-        onOpenChange={(open) => setDeleteDialog((prev) => ({ ...prev, open }))}
-        onConfirm={handleConfirmDelete}
         title="确认删除"
-        description="确定要删除这条记录吗？此操作无法撤销。"
-        variant="destructive"
-      />
+        centered
+        width={425}
+        closable={false}
+        okText="确认"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        onCancel={() => setDeleteDialog((prev) => ({ ...prev, open: false }))}
+        onOk={() => { handleConfirmDelete(); setDeleteDialog((prev) => ({ ...prev, open: false })); }}
+      >
+        <p data-modal-description className="text-muted-foreground">确定要删除这条记录吗？此操作无法撤销。</p>
+      </Modal>
 
       {/* 批量删除确认对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={batchDeleteDialog.open}
-        onOpenChange={(open) => setBatchDeleteDialog({ open })}
-        onConfirm={handleConfirmBatchDelete}
         title="确认批量删除"
-        description={`确定要删除选中的 ${selectedRows.length} 条记录吗？此操作无法撤销。`}
-        variant="destructive"
-      />
+        centered
+        width={425}
+        closable={false}
+        okText="确认"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        onCancel={() => setBatchDeleteDialog({ open: false })}
+        onOk={() => { handleConfirmBatchDelete(); setBatchDeleteDialog({ open: false }); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{`确定要删除选中的 ${selectedRows.length} 条记录吗？此操作无法撤销。`}</p>
+      </Modal>
     </PageShell>
   );
 }

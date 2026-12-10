@@ -1,15 +1,17 @@
+import { ProTable } from '@ant-design/pro-components/table';
+import { Button as AntButton, Modal, Tag } from 'antd';
+import { connectModalDescription } from '@/lib/utils/modal-description';
 import { getRequestErrorMessage } from '@/lib/utils/request-error';
 
 import { useState, useEffect, useCallback } from 'react';
 import { serverMonitorApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Plus, Edit, Trash2, Play, Activity, Server, RefreshCw } from 'lucide-react';
+import { Plus, Server, RefreshCw } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
-import { SearchFilter } from '@/components/common/SearchFilter';
-import { DataTable } from '@/components/common/DataTable';
+import { BetaSchemaForm } from '@ant-design/pro-components/form';
+import { queryFormProps } from '@/components/common/query-form-props';
+import { useProTableProps } from '@/components/common/native-table';
 import ServerFormDialog from './server-form-dialog';
 import ServerLogsDialog from './server-logs-dialog';
 import ServerServicesDialog from './server-services-dialog';
@@ -157,13 +159,13 @@ export default function ServerMonitorPage() {
   // 状态徽章
   const getStatusBadge = (status) => {
     const statusMap = {
-      online: { label: '在线', variant: 'default' },
-      offline: { label: '离线', variant: 'secondary' },
-      warning: { label: '警告', variant: 'destructive' },
-      unknown: { label: '未知', variant: 'outline' },
+      online: { label: '在线', color: 'success' },
+      offline: { label: '离线', color: 'default' },
+      warning: { label: '警告', color: 'warning' },
+      unknown: { label: '未知', color: 'default' },
     };
     const config = statusMap[status] || statusMap.unknown;
-    return <Badge variant={config.variant}>{config.label}</Badge>;
+    return <Tag variant="outlined" color={config.color}>{config.label}</Tag>;
   };
 
   // 搜索字段配置
@@ -211,23 +213,22 @@ export default function ServerMonitorPage() {
             onClick={() => handleManageServices(record)}
           >
             {ports.slice(0, 3).map((port) => (
-              <Badge
+              <Tag variant="outlined"
                 key={port.id}
-                variant={
-                  port.last_check_status === 'open' ? 'default' :
-                  port.last_check_status === 'closed' ? 'destructive' :
-                  'secondary'
+                color={
+                  port.last_check_status === 'open' ? 'success' :
+                  port.last_check_status === 'closed' ? 'error' :
+                  'default'
                 }
-                className="text-xs"
                 title={`${port.port} - ${port.service_name || '未命名'} (${port.last_check_status === 'open' ? '畅通' : port.last_check_status === 'closed' ? '不通' : '待检测'})`}
               >
                 {port.port}
-              </Badge>
+              </Tag>
             ))}
             {ports.length > 3 && (
-              <Badge variant="outline" className="text-xs">
+              <Tag variant="outlined">
                 +{ports.length - 3}
-              </Badge>
+              </Tag>
             )}
           </div>
         );
@@ -242,9 +243,9 @@ export default function ServerMonitorPage() {
         if (usage === null || usage === undefined) return '-';
         const isWarning = usage > threshold;
         return (
-          <Badge variant={isWarning ? 'destructive' : 'secondary'}>
+          <Tag variant="outlined" color={isWarning ? 'error' : 'default'}>
             {usage}%
-          </Badge>
+          </Tag>
         );
       }
     },
@@ -257,9 +258,9 @@ export default function ServerMonitorPage() {
         if (usage === null || usage === undefined) return '-';
         const isWarning = usage > threshold;
         return (
-          <Badge variant={isWarning ? 'destructive' : 'secondary'}>
+          <Tag variant="outlined" color={isWarning ? 'error' : 'default'}>
             {usage}%
-          </Badge>
+          </Tag>
         );
       }
     },
@@ -272,9 +273,9 @@ export default function ServerMonitorPage() {
         if (usage === null || usage === undefined) return '-';
         const isWarning = usage > threshold;
         return (
-          <Badge variant={isWarning ? 'destructive' : 'secondary'}>
+          <Tag variant="outlined" color={isWarning ? 'error' : 'default'}>
             {usage}%
-          </Badge>
+          </Tag>
         );
       }
     },
@@ -300,6 +301,25 @@ export default function ServerMonitorPage() {
     }
   ];
 
+  const tableProps = useProTableProps({
+    onRefresh: fetchServers,
+    columns,
+    data: servers,
+    loading: isLoading,
+    actions: (row) => (
+      <>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleManageServices(row)} aria-label={`管理 ${row.name} 的服务`}>管理服务</AntButton>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleTriggerCheck(row)} aria-label={`立即检查 ${row.name}`}>检查</AntButton>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleViewLogs(row)} aria-label={`查看 ${row.name} 的监控历史`}>历史</AntButton>
+        <AntButton type="link" size="small" autoInsertSpace={false} onClick={() => handleEdit(row)} aria-label={`编辑 ${row.name}`}>编辑</AntButton>
+        <AntButton type="link" danger size="small" autoInsertSpace={false} onClick={() => handleDelete(row)} aria-label={`删除 ${row.name}`}>删除</AntButton>
+      </>
+    ),
+    pagination,
+    onPageChange: handlePageChange,
+    onPageSizeChange: handlePageSizeChange,
+  });
+
   return (
     <PageShell>
       <PageHeader
@@ -318,69 +338,16 @@ export default function ServerMonitorPage() {
       />
       <PageWorkspace>
         <PageToolbar>
-          <SearchFilter
-            fields={searchFields}
-            values={searchValues}
-            onChange={setSearchValues}
-            onSearch={handleSearch}
-            onReset={handleReset}
-            variant="toolbar"
-          />
+          <BetaSchemaForm {...queryFormProps({
+            fields: searchFields,
+            values: searchValues,
+            onChange: setSearchValues,
+            onSearch: handleSearch,
+            onReset: handleReset,
+          })} />
         </PageToolbar>
         <PageSurface className="p-0">
-          <DataTable
-            columns={columns}
-            data={servers}
-            loading={isLoading}
-            actions={(row) => (
-              <>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleManageServices(row)}
-                  title="管理服务"
-                  aria-label={`管理 ${row.name} 的服务`}
-                >
-                  <Server className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleTriggerCheck(row)}
-                  aria-label={`立即检查 ${row.name}`}
-                >
-                  <Play className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleViewLogs(row)}
-                  aria-label={`查看 ${row.name} 的监控历史`}
-                >
-                  <Activity className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleEdit(row)}
-                  aria-label={`编辑 ${row.name}`}
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleDelete(row)}
-                  aria-label={`删除 ${row.name}`}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </>
-            )}
-            pagination={pagination}
-            onPageChange={handlePageChange}
-            onPageSizeChange={handlePageSizeChange}
-          />
+          <ProTable {...tableProps} />
         </PageSurface>
       </PageWorkspace>
 
@@ -407,15 +374,21 @@ export default function ServerMonitorPage() {
       />
 
       {/* 删除确认对话框 */}
-      <ConfirmDialog
+      <Modal
+        panelRef={connectModalDescription}
         open={confirmDialogOpen}
-        onOpenChange={setConfirmDialogOpen}
         title="确认删除"
-        description={`确定要删除服务器 "${serverToDelete?.name}" 吗？此操作不可恢复。`}
-        onConfirm={handleConfirmDelete}
-        confirmText="删除"
-        variant="destructive"
-      />
+        centered
+        width={425}
+        closable={false}
+        okText="删除"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        onCancel={() => setConfirmDialogOpen(false)}
+        onOk={() => { handleConfirmDelete(); setConfirmDialogOpen(false); }}
+      >
+        <p data-modal-description className="text-muted-foreground">{`确定要删除服务器 "${serverToDelete?.name}" 吗？此操作不可恢复。`}</p>
+      </Modal>
     </PageShell>
   );
 }
